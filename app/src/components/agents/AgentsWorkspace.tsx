@@ -335,39 +335,30 @@ export default function AgentsWorkspace({
               )
             }
           />
-        ) : (
+        ) : !enabledProviders.length ? (
           <section className="agents-empty-conversation">
             <MessagesSquare size={32} />
-            <h2>
-              {!enabledProviders.length
-                ? "Enable a provider"
-                : activeProject
-                  ? "Start a chat"
-                  : "Add a project to begin"}
-            </h2>
-            <p>
-              {!enabledProviders.length
-                ? "Enable an AI provider in Settings before starting a chat."
-                : "Chats are stored by Arc in app data. Skills and MCP configuration stay provider-native. Arc does not sandbox the agent."}
-            </p>
-            {enabledProviders.length ? (
-              <button
-                type="button"
-                className="action-button"
-                onClick={() => {
-                  if (activeProject) {
-                    void createThreadFor(activeProject.id);
-                  } else {
-                    openAddProjectDialog();
-                  }
-                }}
-              >
-                <Plus size={16} />
-                {activeProject ? "Start a chat" : "Add a project"}
-              </button>
-            ) : null}
+            <h2>Enable a provider</h2>
+            <p>Enable an AI provider in Settings before starting a chat.</p>
           </section>
-        )}
+        ) : !activeProject ? (
+          <section className="agents-empty-conversation">
+            <MessagesSquare size={32} />
+            <h2>Add a project to begin</h2>
+            <p>
+              Chats are stored by Arc in app data. Skills and MCP configuration
+              stay provider-native. Arc does not sandbox the agent.
+            </p>
+            <button
+              type="button"
+              className="action-button"
+              onClick={openAddProjectDialog}
+            >
+              <Plus size={16} />
+              Add a project
+            </button>
+          </section>
+        ) : null}
       </div>
       {addProjectDialogOpen ? (
         <AddProjectDialog

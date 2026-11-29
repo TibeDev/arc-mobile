@@ -261,11 +261,6 @@ export const store = {
       if (state.activeProjectId) {
         await store.refreshThreads();
         if (state.activeThreadId) await store.openThread(state.activeThreadId);
-        else if (
-          state.projects.find((project) => project.id === state.activeProjectId)
-            ?.trusted
-        )
-          await store.createThreadFor(state.activeProjectId);
       }
       setState({ loaded: true, loading: false });
       if (status?.running) void loadCatalog(status.instanceId);
@@ -303,6 +298,12 @@ export const store = {
             ? activeThreadId
             : (latest?.id ?? null),
       });
+      const activeProject = state.projects.find(
+        (project) => project.id === state.activeProjectId,
+      );
+      if (!state.activeThreadId && activeProject?.trusted) {
+        await store.createThreadFor(activeProject.id);
+      }
     } catch (error) {
       fail(error);
     }
@@ -311,23 +312,7 @@ export const store = {
     if (state.activeProjectId === projectId) return;
     setState({ activeProjectId: projectId, activeThreadId: null, detail: null });
     await store.refreshThreads();
-    const latest = [...state.threads]
-      .filter(
-        (thread) => thread.projectId === projectId && !thread.archivedAt,
-      )
-      .sort((a, b) => {
-        const aKey = a.lastVisitedAt ?? a.updatedAt;
-        const bKey = b.lastVisitedAt ?? b.updatedAt;
-        return bKey.localeCompare(aKey);
-      })[0];
-    if (latest) {
-      setState({ activeThreadId: latest.id });
-      await store.openThread(latest.id);
-    } else if (
-      state.projects.find((project) => project.id === projectId)?.trusted
-    ) {
-      await store.createThreadFor(projectId);
-    }
+    if (state.activeThreadId) await store.openThread(state.activeThreadId);
   },
   async addProject(path?: string): Promise<AgentProject | null> {
     try {
