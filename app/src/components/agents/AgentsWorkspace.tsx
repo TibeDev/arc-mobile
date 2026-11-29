@@ -31,6 +31,7 @@ export default function AgentsWorkspace({
   onSidebarHiddenChange,
   stopProviderOnUnmount = true,
   addProjectMode = "pick",
+  showSidebarToggle = true,
 }: {
   editorWorkspace: string;
   editorDirtyPaths: string[];
@@ -43,6 +44,7 @@ export default function AgentsWorkspace({
   onSidebarHiddenChange: (hidden: boolean) => void;
   stopProviderOnUnmount?: boolean;
   addProjectMode?: "pick" | "path";
+  showSidebarToggle?: boolean;
 }) {
   const state = useAgentsStore();
   const pageRef = useRef<HTMLElement>(null);
@@ -296,7 +298,11 @@ export default function AgentsWorkspace({
             projectName={activeProject.name}
             projectPath={activeProject.path}
             sidebarOpen={sidebarOpen}
-            onToggleSidebar={() => onSidebarHiddenChange(sidebarOpen)}
+            onToggleSidebar={
+              showSidebarToggle
+                ? () => onSidebarHiddenChange(sidebarOpen)
+                : undefined
+            }
             providers={conversationProviders}
             status={state.status}
             models={

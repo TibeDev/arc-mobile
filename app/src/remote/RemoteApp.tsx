@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderTree, MessagesSquare, Pencil, Settings } from "lucide-react";
+import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import { showArcDialog } from "../lib/dialog";
 import { registerBackHandler } from "../lib/back";
@@ -147,6 +147,7 @@ export default function RemoteApp({
     (state.detail?.questions.filter((question) => question.status === "pending")
       .length ?? 0);
 
+  const panelOpen = tab === "agents" && !sidebarHidden;
   const chatActive = tab === "agents" && sidebarHidden;
 
   const activeProject = state.projects.find(
@@ -185,6 +186,15 @@ export default function RemoteApp({
   const showSettings = () => {
     setTab("settings");
     setSidebarHidden(true);
+  };
+
+  const toggleChats = () => {
+    if (tab !== "agents") {
+      setTab("agents");
+      setSidebarHidden(false);
+      return;
+    }
+    setSidebarHidden((hidden) => !hidden);
   };
 
   const disconnect = async () => {
@@ -378,12 +388,24 @@ export default function RemoteApp({
             sidebarHidden={sidebarHidden}
             onSidebarWidthChange={setSidebarWidth}
             onSidebarHiddenChange={setSidebarHidden}
+            showSidebarToggle={false}
             stopProviderOnUnmount={false}
             addProjectMode="path"
           />
         )}
       </main>
       <nav className="remote-bottom-nav" aria-label="Arc navigation">
+        <button
+          type="button"
+          className={`remote-nav-item ${panelOpen ? "active" : ""}`}
+          onClick={toggleChats}
+          aria-label="Projects"
+          aria-expanded={panelOpen}
+          aria-current={panelOpen ? "page" : undefined}
+        >
+          <PanelLeft size={20} />
+          <span>Projects</span>
+        </button>
         <button
           type="button"
           className={`remote-nav-item ${chatActive ? "active" : ""}`}
