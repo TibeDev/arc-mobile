@@ -7,7 +7,6 @@ import type {
 import { MessagesSquare, Plus, X } from "lucide-react";
 import { store } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
-import type { OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
 import "../../styles/controls.css";
@@ -24,7 +23,6 @@ export default function AgentsWorkspace({
   editorWorkspace,
   editorDirtyPaths,
   confirmDirtyFiles,
-  onOpenProjectInEditor,
   onSaveAllDirty,
   enabledProviderIds,
   sidebarWidth,
@@ -37,7 +35,6 @@ export default function AgentsWorkspace({
   editorWorkspace: string;
   editorDirtyPaths: string[];
   confirmDirtyFiles: boolean;
-  onOpenProjectInEditor: (path: string, editor: OpenInEditor) => Promise<void>;
   onSaveAllDirty: () => Promise<boolean>;
   enabledProviderIds: string[];
   sidebarWidth: number;
@@ -52,7 +49,6 @@ export default function AgentsWorkspace({
   const [narrow, setNarrow] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
-  const [openInEditor, setOpenInEditor] = useState<OpenInEditor>("vscode");
   const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
   const drag = useRef({
     startX: 0,
@@ -198,14 +194,6 @@ export default function AgentsWorkspace({
     window.setTimeout(() => setCloneDialogOpen(true), 0);
   };
 
-  const openInEditorPath = async (path: string, editor: OpenInEditor) => {
-    try {
-      await onOpenProjectInEditor(path, editor);
-    } catch (cause) {
-      store.setError(cause instanceof Error ? cause.message : String(cause));
-    }
-  };
-
   const createThreadFor = async (projectId: string) => {
     const project = state.projects.find((entry) => entry.id === projectId);
     if (project && !(await ensureProjectTrusted(project))) return;
@@ -271,12 +259,7 @@ export default function AgentsWorkspace({
               if (narrow) onSidebarHiddenChange(true);
             }}
             onRemoveProject={(projectId) => void store.removeProject(projectId)}
-            onOpenProjectInEditor={(path, editor) => {
-              void openInEditorPath(path, editor);
-            }}
             onNewThread={(projectId) => void createThreadFor(projectId)}
-            openInEditor={openInEditor}
-            showHide={false}
             onHide={() => onSidebarHiddenChange(true)}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
@@ -313,10 +296,6 @@ export default function AgentsWorkspace({
             project={activeProject}
             projectName={activeProject.name}
             projectPath={activeProject.path}
-            openInEditor={openInEditor}
-            onOpenInEditorChange={setOpenInEditor}
-            onOpenInEditor={(editor, path) => void openInEditorPath(path, editor)}
-            editors={["vscode", "cursor", "zed"]}
             providers={conversationProviders}
             status={state.status}
             models={

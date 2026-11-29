@@ -3,7 +3,6 @@ import {
   Archive,
   ChevronDown,
   ChevronRight,
-  FolderPlus,
   PanelLeftClose,
   Pencil,
   Plus,
@@ -16,7 +15,6 @@ import type {
   AgentProject,
   AgentProviderInstance,
   AgentThreadSummary,
-  OpenInEditor,
 } from "../../lib/agents/types";
 import AgentStatusDot from "./AgentStatusDot";
 import ProviderIcon from "./ProviderIcon";
@@ -30,7 +28,6 @@ export default function AgentSidebar({
   onAddProject,
   onSelectProject,
   onRemoveProject,
-  onOpenProjectInEditor,
   onNewThread,
   onOpenThread,
   onDeleteThread,
@@ -38,7 +35,6 @@ export default function AgentSidebar({
   onArchiveThread,
   onHide,
   showHide = true,
-  openInEditor = "arc",
   onClose,
 }: {
   projects: AgentProject[];
@@ -49,7 +45,6 @@ export default function AgentSidebar({
   onAddProject: () => void;
   onSelectProject: (projectId: string) => void;
   onRemoveProject: (projectId: string) => void;
-  onOpenProjectInEditor: (path: string, editor: OpenInEditor) => void;
   onNewThread: (projectId: string) => void;
   onOpenThread: (threadId: string) => void;
   onDeleteThread: (threadId: string) => void;
@@ -57,7 +52,6 @@ export default function AgentSidebar({
   onArchiveThread: (threadId: string, archived: boolean) => void;
   onHide?: () => void;
   showHide?: boolean;
-  openInEditor?: OpenInEditor;
   onClose?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -245,18 +239,6 @@ export default function AgentSidebar({
               <Archive size={15} />
               {thread.archivedAt ? "Unarchive" : "Archive"}
             </button>
-            {thread.worktreePath ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setContextMenu(null);
-                  onOpenProjectInEditor(thread.worktreePath!, openInEditor);
-                }}
-              >
-                <FolderPlus size={15} /> Open worktree
-              </button>
-            ) : null}
             <button
               type="button"
               role="menuitem"

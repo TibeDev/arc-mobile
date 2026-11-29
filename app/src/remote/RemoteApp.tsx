@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
+import { FolderTree, MessagesSquare, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import { showArcDialog } from "../lib/dialog";
 import { registerBackHandler } from "../lib/back";
-import { agentsApi } from "../lib/agents/api";
 import { store } from "../lib/agents/store";
 import { useAgentsStore } from "../lib/agents/useAgentsStore";
 import { closeTransport, listen, setTransport } from "../lib/transport";
@@ -148,7 +147,7 @@ export default function RemoteApp({
     (state.detail?.questions.filter((question) => question.status === "pending")
       .length ?? 0);
 
-  const panelOpen = tab === "agents" && !sidebarHidden;
+  const chatActive = tab === "agents" && sidebarHidden;
 
   const activeProject = state.projects.find(
     (project) => project.id === state.activeProjectId,
@@ -186,15 +185,6 @@ export default function RemoteApp({
   const showSettings = () => {
     setTab("settings");
     setSidebarHidden(true);
-  };
-
-  const toggleChats = () => {
-    if (tab !== "agents") {
-      setTab("agents");
-      setSidebarHidden(false);
-      return;
-    }
-    setSidebarHidden((hidden) => !hidden);
   };
 
   const disconnect = async () => {
@@ -382,9 +372,6 @@ export default function RemoteApp({
             editorWorkspace={session.workspace ?? ""}
             editorDirtyPaths={[]}
             confirmDirtyFiles={false}
-            onOpenProjectInEditor={(path, editor) =>
-              agentsApi.openProjectInEditor(path, editor)
-            }
             onSaveAllDirty={async () => true}
             enabledProviderIds={enabledProviderIds}
             sidebarWidth={sidebarWidth}
@@ -399,23 +386,10 @@ export default function RemoteApp({
       <nav className="remote-bottom-nav" aria-label="Arc navigation">
         <button
           type="button"
-          className={`remote-nav-item ${panelOpen ? "active" : ""}`}
-          onClick={toggleChats}
-          aria-label="Projects"
-          aria-expanded={panelOpen}
-          aria-current={panelOpen ? "page" : undefined}
-        >
-          <PanelLeft size={20} />
-          <span>Projects</span>
-        </button>
-        <button
-          type="button"
-          className={`remote-nav-item ${tab === "agents" && !panelOpen ? "active" : ""}`}
+          className={`remote-nav-item ${chatActive ? "active" : ""}`}
           onClick={showAgents}
           aria-label={pending ? `Chat, ${pending} pending` : "Chat"}
-          aria-current={
-            tab === "agents" && !panelOpen ? "page" : undefined
-          }
+          aria-current={chatActive ? "page" : undefined}
         >
           <MessagesSquare size={20} />
           <span>Chat</span>

@@ -6,7 +6,6 @@ import type {
   AgentProject,
   AgentProviderInstance,
   AgentThreadDetail,
-  OpenInEditor,
   ProviderCommand,
   ProviderSkill,
   ProviderStatus,
@@ -17,7 +16,6 @@ import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
-import OpenInEditorButton from "./OpenInEditorButton";
 
 
 function formatWorked(startedAt: string, endedAt: string): string {
@@ -35,10 +33,6 @@ export default function AgentConversation({
   project,
   projectName,
   projectPath,
-  openInEditor,
-  onOpenInEditorChange,
-  onOpenInEditor,
-  editors,
   providers,
   status,
   models,
@@ -54,10 +48,6 @@ export default function AgentConversation({
   project: AgentProject;
   projectName: string;
   projectPath: string;
-  openInEditor: OpenInEditor;
-  onOpenInEditorChange: (editor: OpenInEditor) => void;
-  onOpenInEditor: (editor: OpenInEditor, path: string) => void;
-  editors: OpenInEditor[];
   providers: AgentProviderInstance[];
   status: ProviderStatus | null;
   models: AgentModel[];
@@ -151,13 +141,6 @@ export default function AgentConversation({
     <section className="agents-conversation" aria-label="Conversation">
       <div className="agents-chat-topbar">
         <span className="agents-chat-topbar-title">{projectName}</span>
-        <OpenInEditorButton
-          editor={openInEditor}
-          editors={editors}
-          targetPath={thread.worktreePath ?? projectPath}
-          onOpen={onOpenInEditor}
-          onChange={onOpenInEditorChange}
-        />
       </div>
       <AgentTranscript
         items={detail.items}
