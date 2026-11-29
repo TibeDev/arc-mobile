@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Github, LoaderCircle, X } from "lucide-react";
 import { agentsApi } from "../../lib/agents/api";
 import { store } from "../../lib/agents/store";
@@ -58,10 +59,12 @@ export default function GithubCloneDialog({
     ? repos.filter((repo) => repo.nameWithOwner.toLowerCase().includes(search))
     : repos;
 
-  return (
+  return createPortal(
     <div className="agents-modal-overlay" onClick={onClose}>
       <section
         className="agents-modal agents-clone-dialog"
+        role="dialog"
+        aria-modal="true"
         aria-label="Clone from GitHub"
         onClick={(event) => event.stopPropagation()}
       >
@@ -143,6 +146,7 @@ export default function GithubCloneDialog({
         )}
         {error ? <div className="agents-dialog-error">{error}</div> : null}
       </section>
-    </div>
+    </div>,
+    document.querySelector(".app-shell") ?? document.body,
   );
 }

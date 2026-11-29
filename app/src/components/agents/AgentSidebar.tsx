@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronRight,
   FolderPlus,
-  Github,
   MoreHorizontal,
   PanelLeftClose,
   Pencil,
@@ -21,13 +20,6 @@ import type {
 } from "../../lib/agents/types";
 import AgentStatusDot from "./AgentStatusDot";
 
-const EDITOR_LABELS: Record<OpenInEditor, string> = {
-  arc: "Open in Arc",
-  vscode: "Open in VS Code",
-  cursor: "Open in Cursor",
-  zed: "Open in Zed",
-};
-
 export default function AgentSidebar({
   projects,
   threads,
@@ -43,7 +35,6 @@ export default function AgentSidebar({
   onRenameThread,
   onArchiveThread,
   onHide,
-  editors = ["arc", "vscode", "cursor", "zed"],
   showHide = true,
   openInEditor = "arc",
   onClose,
@@ -52,7 +43,7 @@ export default function AgentSidebar({
   threads: AgentThreadSummary[];
   activeProjectId: string | null;
   activeThreadId: string | null;
-  onAddProject: (kind: "local" | "github") => void;
+  onAddProject: () => void;
   onSelectProject: (projectId: string) => void;
   onRemoveProject: (projectId: string) => void;
   onOpenProjectInEditor: (path: string, editor: OpenInEditor) => void;
@@ -62,7 +53,6 @@ export default function AgentSidebar({
   onRenameThread: (threadId: string, title: string) => void;
   onArchiveThread: (threadId: string, archived: boolean) => void;
   onHide?: () => void;
-  editors?: OpenInEditor[];
   showHide?: boolean;
   openInEditor?: OpenInEditor;
   onClose?: () => void;
@@ -74,11 +64,9 @@ export default function AgentSidebar({
   const [renamingId, setRenamingId] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
-  const addMenuRef = useRef<HTMLDivElement>(null);
   const search = query.trim().toLowerCase();
 
   useEffect(() => {
@@ -92,21 +80,17 @@ export default function AgentSidebar({
   }, [activeProjectId]);
 
   useEffect(() => {
-    if (!menuId && !addMenuOpen) return;
+    if (!menuId) return;
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (menuRef.current?.contains(target)) return;
       if (target.closest("[data-row-menu]")) return;
-      if (addMenuRef.current?.contains(target)) return;
-      if (target.closest("[data-add-project-menu]")) return;
       setMenuId(null);
-      setAddMenuOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       menuTrigger.current?.focus();
       setMenuId(null);
-      setAddMenuOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -114,7 +98,7 @@ export default function AgentSidebar({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuId, addMenuOpen]);
+  }, [menuId]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, AgentThreadSummary[]>();
@@ -337,37 +321,13 @@ export default function AgentSidebar({
             className="agents-icon-button"
             title="Add project"
             aria-label="Add project"
-            aria-haspopup="menu"
-            aria-expanded={addMenuOpen}
-            data-add-project-menu
-            onClick={() => setAddMenuOpen((open) => !open)}
+            onClick={() => {
+              setMenuId(null);
+              onAddProject();
+            }}
           >
             <Plus size={17} />
           </button>
-          {addMenuOpen ? (
-            <div className="agents-row-menu agents-add-project-menu" role="menu" ref={addMenuRef}>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAddMenuOpen(false);
-                  onAddProject("local");
-                }}
-              >
-                <FolderPlus size={15} /> Local project
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAddMenuOpen(false);
-                  onAddProject("github");
-                }}
-              >
-                <Github size={15} /> Clone from GitHub
-              </button>
-            </div>
-          ) : null}
         </header>
         <ul className="agents-project-list">
           {visibleProjects.map((project) => {
@@ -456,19 +416,6 @@ export default function AgentSidebar({
                   </button>
                   {menuId === project.id ? (
                     <div className="agents-row-menu" role="menu" ref={menuRef}>
-                      {editors.map((editor) => (
-                        <button
-                          key={editor}
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuId(null);
-                            onOpenProjectInEditor(project.path, editor);
-                          }}
-                        >
-                          {EDITOR_LABELS[editor]}
-                        </button>
-                      ))}
                       <button
                         type="button"
                         role="menuitem"

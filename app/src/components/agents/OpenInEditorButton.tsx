@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { OpenInEditor } from "../../lib/agents/types";
+import EditorIcon from "./EditorIcon";
 
 const LABELS: Record<OpenInEditor, string> = {
   arc: "Open in Arc",
@@ -49,6 +50,7 @@ export default function OpenInEditorButton({
         className="agents-open-in-main"
         onClick={() => onOpen(editor, targetPath)}
       >
+        <EditorIcon editor={editor} />
         {LABELS[editor]}
       </button>
       <button
@@ -74,6 +76,7 @@ export default function OpenInEditorButton({
                 onOpen(entry, targetPath);
               }}
             >
+              <EditorIcon editor={entry} />
               {LABELS[entry]}
             </button>
           ))}

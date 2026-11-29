@@ -11,6 +11,7 @@ import type { OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
 import "../../styles/controls.css";
+import AddProjectDialog from "./AddProjectDialog";
 import AgentConversation from "./AgentConversation";
 import AgentSidebar from "./AgentSidebar";
 import GithubCloneDialog from "./GithubCloneDialog";
@@ -52,6 +53,7 @@ export default function AgentsWorkspace({
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
   const [openInEditor, setOpenInEditor] = useState<OpenInEditor>("vscode");
+  const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
   const drag = useRef({
     startX: 0,
     startWidth: 0,
@@ -170,7 +172,12 @@ export default function AgentsWorkspace({
     state.status?.running,
   ]);
 
-  const addProject = async (kind: "local" | "github" = "local") => {
+  const addProject = async (kind?: "local" | "github") => {
+    if (!kind) {
+      setAddProjectDialogOpen(true);
+      return;
+    }
+    setAddProjectDialogOpen(false);
     if (kind === "github") {
       setCloneDialogOpen(true);
       return;
@@ -237,7 +244,7 @@ export default function AgentsWorkspace({
             threads={state.threads}
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
-            onAddProject={(kind) => void addProject(kind)}
+            onAddProject={() => void addProject()}
             onSelectProject={(projectId) => {
               void store.selectProject(projectId);
               if (narrow) onSidebarHiddenChange(true);
@@ -248,6 +255,8 @@ export default function AgentsWorkspace({
             }}
             onNewThread={(projectId) => void createThreadFor(projectId)}
             openInEditor={openInEditor}
+            showHide={false}
+            onHide={() => onSidebarHiddenChange(true)}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
               if (narrow) onSidebarHiddenChange(true);
@@ -259,8 +268,6 @@ export default function AgentsWorkspace({
             onArchiveThread={(threadId, archived) =>
               void store.archiveThread(threadId, archived)
             }
-            editors={["vscode", "cursor", "zed"]}
-            showHide={false}
             onClose={narrow ? () => onSidebarHiddenChange(true) : undefined}
           />
         ) : null}
@@ -341,6 +348,13 @@ export default function AgentsWorkspace({
           </section>
         )}
       </div>
+      {addProjectDialogOpen ? (
+        <AddProjectDialog
+          onLocal={() => void addProject("local")}
+          onGithub={() => void addProject("github")}
+          onClose={() => setAddProjectDialogOpen(false)}
+        />
+      ) : null}
       {cloneDialogOpen ? (
         <GithubCloneDialog onClose={() => setCloneDialogOpen(false)} />
       ) : null}
