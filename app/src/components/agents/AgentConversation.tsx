@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { showArcDialog } from "../../lib/dialog";
 import type {
   AgentModel,
@@ -34,6 +35,8 @@ export default function AgentConversation({
   projectName,
   projectPath,
   providers,
+  sidebarOpen = true,
+  onToggleSidebar,
   status,
   models,
   commands,
@@ -49,6 +52,8 @@ export default function AgentConversation({
   projectName: string;
   projectPath: string;
   providers: AgentProviderInstance[];
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
   status: ProviderStatus | null;
   models: AgentModel[];
   commands: ProviderCommand[];
@@ -140,6 +145,17 @@ export default function AgentConversation({
   return (
     <section className="agents-conversation" aria-label="Conversation">
       <div className="agents-chat-topbar">
+        {onToggleSidebar ? (
+          <button
+            type="button"
+            className="agents-icon-button agents-chat-sidebar-toggle"
+            aria-label={sidebarOpen ? "Hide projects" : "Show projects"}
+            title={sidebarOpen ? "Hide projects" : "Show projects"}
+            onClick={onToggleSidebar}
+          >
+            {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
+          </button>
+        ) : null}
         <span className="agents-chat-topbar-title">{projectName}</span>
       </div>
       <AgentTranscript

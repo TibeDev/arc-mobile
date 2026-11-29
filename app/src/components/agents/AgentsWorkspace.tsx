@@ -296,6 +296,8 @@ export default function AgentsWorkspace({
             project={activeProject}
             projectName={activeProject.name}
             projectPath={activeProject.path}
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={() => onSidebarHiddenChange(sidebarOpen)}
             providers={conversationProviders}
             status={state.status}
             models={

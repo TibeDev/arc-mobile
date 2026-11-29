@@ -1551,6 +1551,12 @@
   font-weight: 600;
 }
 
+.agents-chat-sidebar-toggle {
+  width: 28px !important;
+  height: 28px !important;
+  flex: 0 0 28px !important;
+}
+
 .agents-chat-topbar-worktree {
   color: var(--app-muted, #9aa0a9);
   font-size: 12px;
