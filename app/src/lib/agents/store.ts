@@ -261,6 +261,11 @@ export const store = {
       if (state.activeProjectId) {
         await store.refreshThreads();
         if (state.activeThreadId) await store.openThread(state.activeThreadId);
+        else if (
+          state.projects.find((project) => project.id === state.activeProjectId)
+            ?.trusted
+        )
+          await store.createThreadFor(state.activeProjectId);
       }
       setState({ loaded: true, loading: false });
       if (status?.running) void loadCatalog(status.instanceId);
@@ -318,6 +323,10 @@ export const store = {
     if (latest) {
       setState({ activeThreadId: latest.id });
       await store.openThread(latest.id);
+    } else if (
+      state.projects.find((project) => project.id === projectId)?.trusted
+    ) {
+      await store.createThreadFor(projectId);
     }
   },
   async addProject(path?: string): Promise<AgentProject | null> {

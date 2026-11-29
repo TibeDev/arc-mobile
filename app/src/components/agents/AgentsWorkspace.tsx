@@ -216,7 +216,15 @@ export default function AgentsWorkspace({
         !thread.hasMessages,
     );
     if (draft) {
-      await store.openThreadForProject(projectId, draft.id);
+      if (
+        !(
+          state.activeProjectId === projectId &&
+          state.activeThreadId === draft.id &&
+          state.detail
+        )
+      ) {
+        await store.openThreadForProject(projectId, draft.id);
+      }
     } else {
       await store.createThreadFor(projectId, defaultProviderId);
     }
