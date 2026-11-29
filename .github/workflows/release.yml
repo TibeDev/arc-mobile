@@ -58,14 +58,22 @@ jobs:
           keyAlias=$ANDROID_KEY_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
-      - name: Build signed release APK
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+      - name: Build APK
         working-directory: app/android
-        run: ./gradlew assembleRelease -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
-      - name: Build debug APK
-        if: env.ANDROID_KEYSTORE_BASE64 == ''
-        working-directory: app/android
-        run: ./gradlew assembleDebug -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            task=assembleRelease
+          else
+            task=assembleDebug
+          fi
+          for attempt in 1 2 3; do
+            if ./gradlew "$task" -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"; then
+              exit 0
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "Gradle failed (attempt $attempt), retrying in 30s" >&2
+            sleep 30
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -116,6 +124,7 @@ jobs:
       - name: Build unsigned IPA
         working-directory: app/ios/App
         run: |
+          defaults write com.apple.dt.Xcode IDEPackageEnablePrebuilts NO || true
           if [ -d App.xcworkspace ]; then
             project="-workspace App.xcworkspace"
           else
@@ -123,6 +132,7 @@ jobs:
           fi
           xcodebuild $project -target App -configuration Release \
             -sdk iphoneos \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
           app_path="$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*/Build/Products/Release-iphoneos/App.app' | head -1)"
