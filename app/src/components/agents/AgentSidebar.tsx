@@ -381,7 +381,16 @@ export default function AgentSidebar({
                     type="button"
                     className="agents-project-button"
                     onClick={() => {
-                      setExpanded((current) => new Set(current).add(project.id));
+                      if (
+                        project.id === activeProjectId &&
+                        expanded.has(project.id)
+                      ) {
+                        toggleProject(project.id);
+                        return;
+                      }
+                      setExpanded((current) =>
+                        new Set(current).add(project.id),
+                      );
                       onSelectProject(project.id);
                     }}
                     title={project.path}

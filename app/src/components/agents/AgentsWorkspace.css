@@ -215,7 +215,7 @@
 }
 
 .agents-icon-button:hover {
-  background: var(--app-selected, #232326);
+  background: transparent;
   color: var(--app-text, #f7f8f8);
 }
 
@@ -1514,7 +1514,7 @@
 
 .agents-thread-sublist .agents-thread-button {
   min-height: 40px;
-  padding: 6px 8px;
+  padding: 6px 14px 6px 8px;
   font-size: 14px;
 }
 
@@ -1604,7 +1604,7 @@
 
 .agents-open-in-main:hover,
 .agents-open-in-toggle:hover {
-  background: var(--app-hover, #202326);
+  background: transparent;
 }
 
 .agents-open-in .agents-row-menu {
