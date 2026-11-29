@@ -400,7 +400,7 @@ export default function AgentSidebar({
                   </button>
                   <button
                     type="button"
-                    className="agents-icon-button"
+                    className="agents-icon-button agents-project-menu-button"
                     data-row-menu
                     aria-label={`Project actions for ${project.name}`}
                     aria-haspopup="menu"

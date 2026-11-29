@@ -50,8 +50,8 @@ export default function OpenInEditorButton({
         className="agents-open-in-main"
         onClick={() => onOpen(editor, targetPath)}
       >
+        Open in
         <EditorIcon editor={editor} />
-        {LABELS[editor]}
       </button>
       <button
         type="button"

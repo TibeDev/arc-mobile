@@ -1459,6 +1459,15 @@
   flex: 0 0 24px !important;
 }
 
+.agents-project-menu-button,
+.agents-project-menu-button:hover:not(:disabled) {
+  background: transparent;
+}
+
+.agents-project-menu-button:hover:not(:disabled) {
+  color: var(--app-text, #d5d9e0);
+}
+
 .agents-untrusted-pill {
   flex: 0 0 auto !important;
   padding: 1px 6px;
@@ -1579,7 +1588,7 @@
   display: grid;
   place-items: center;
   padding: 18px;
-  background: color-mix(in srgb, var(--app-canvas, #111315) 60%, #000);
+  background: #0007;
 }
 
 .agents-modal {

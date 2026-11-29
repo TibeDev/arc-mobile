@@ -172,16 +172,13 @@ export default function AgentsWorkspace({
     state.status?.running,
   ]);
 
-  const addProject = async (kind?: "local" | "github") => {
-    if (!kind) {
-      setAddProjectDialogOpen(true);
-      return;
-    }
+  const openAddProjectDialog = () => {
+    setCloneDialogOpen(false);
+    setAddProjectDialogOpen(true);
+  };
+
+  const addLocalProject = async () => {
     setAddProjectDialogOpen(false);
-    if (kind === "github") {
-      setCloneDialogOpen(true);
-      return;
-    }
     let path: string | undefined;
     if (addProjectMode === "path") {
       path =
@@ -194,6 +191,11 @@ export default function AgentsWorkspace({
     }
     const project = await store.addProject(path);
     if (project) await ensureProjectTrusted(project);
+  };
+
+  const openGithubClone = () => {
+    setAddProjectDialogOpen(false);
+    setCloneDialogOpen(true);
   };
 
   const openInEditorPath = async (path: string, editor: OpenInEditor) => {
@@ -244,7 +246,7 @@ export default function AgentsWorkspace({
             threads={state.threads}
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
-            onAddProject={() => void addProject()}
+            onAddProject={openAddProjectDialog}
             onSelectProject={(projectId) => {
               void store.selectProject(projectId);
               if (narrow) onSidebarHiddenChange(true);
@@ -337,7 +339,7 @@ export default function AgentsWorkspace({
                   if (activeProject) {
                     void createThreadFor(activeProject.id);
                   } else {
-                    void addProject();
+                    openAddProjectDialog();
                   }
                 }}
               >
@@ -350,8 +352,8 @@ export default function AgentsWorkspace({
       </div>
       {addProjectDialogOpen ? (
         <AddProjectDialog
-          onLocal={() => void addProject("local")}
-          onGithub={() => void addProject("github")}
+          onLocal={() => void addLocalProject()}
+          onGithub={openGithubClone}
           onClose={() => setAddProjectDialogOpen(false)}
         />
       ) : null}
