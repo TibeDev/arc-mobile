@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, pre-release]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -39,7 +39,12 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
-            echo "VERSION=0.0.0-dev" >> "$GITHUB_ENV"
+            base="$(node -p "require('./app/package.json').version.split('-')[0]")"
+            if [ "${GITHUB_REF_NAME}" = "pre-release" ]; then
+              echo "VERSION=${base}-beta.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+            else
+              echo "VERSION=${base}" >> "$GITHUB_ENV"
+            fi
           fi
       - name: Build web assets
         working-directory: app
@@ -86,7 +91,11 @@ jobs:
           if-no-files-found: error
 
   ios:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: |
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.ref == 'refs/heads/master' ||
+      github.ref == 'refs/heads/pre-release' ||
+      github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +109,12 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
-            echo "VERSION=0.0.0-dev" >> "$GITHUB_ENV"
+            base="$(node -p "require('./app/package.json').version.split('-')[0]")"
+            if [ "${GITHUB_REF_NAME}" = "pre-release" ]; then
+              echo "VERSION=${base}-beta.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+            else
+              echo "VERSION=${base}" >> "$GITHUB_ENV"
+            fi
           fi
       - name: Build web assets
         working-directory: app
@@ -153,12 +167,36 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: always() && startsWith(github.ref, 'refs/tags/v')
+    if: |
+      always() &&
+      needs.android.result == 'success' &&
+      needs.ios.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       github.ref == 'refs/heads/master' ||
+       github.ref == 'refs/heads/pre-release')
     needs: [android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - name: Resolve tag
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            base="$(node -p "require('./app/package.json').version.split('-')[0]")"
+            if [ "${GITHUB_REF_NAME}" = "pre-release" ]; then
+              tag="v${base}-beta.${GITHUB_RUN_NUMBER}"
+            else
+              tag="v${base}+${GITHUB_RUN_NUMBER}"
+            fi
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          case "$tag" in
+            *-*) echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV" ;;
+            *) echo "PRERELEASE=" >> "$GITHUB_ENV" ;;
+          esac
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -167,7 +205,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
         run: |
           shopt -s globstar nullglob
           files=(artifacts/**/*.apk artifacts/**/*.ipa)
@@ -175,10 +212,6 @@ jobs:
             echo "No build artifacts to release"
             exit 1
           fi
-          prerelease=""
-          case "$TAG" in
-            *-*) prerelease="--prerelease" ;;
-          esac
           printf '%s\n' \
             'First Arc Mobile beta.' \
             '' \
@@ -187,6 +220,7 @@ jobs:
             'Pair from Arc desktop: Settings > Remote, then scan the QR or paste the link.' \
             > NOTES.md
           gh release create "$TAG" "${files[@]}" \
+            --target "$GITHUB_SHA" \
             --title "Arc Mobile $TAG" \
-            $prerelease \
+            $PRERELEASE \
             --notes-file NOTES.md
