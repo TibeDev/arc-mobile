@@ -401,31 +401,12 @@ export default function AgentSidebar({
                   <button
                     type="button"
                     className="agents-icon-button agents-project-menu-button"
-                    data-row-menu
-                    aria-label={`Project actions for ${project.name}`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuId === project.id}
-                    onClick={(event) => {
-                      menuTrigger.current = event.currentTarget;
-                      setMenuId((current) =>
-                        current === project.id ? null : project.id,
-                      );
-                    }}
+                    aria-label={`Remove ${project.name}`}
+                    title="Remove project"
+                    onClick={() => void confirmRemoveProject(project)}
                   >
-                    <MoreHorizontal size={16} />
+                    <Trash2 size={16} />
                   </button>
-                  {menuId === project.id ? (
-                    <div className="agents-row-menu" role="menu" ref={menuRef}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="agents-danger"
-                        onClick={() => void confirmRemoveProject(project)}
-                      >
-                        <Trash2 size={15} /> Remove project
-                      </button>
-                    </div>
-                  ) : null}
                 </div>
                 {isExpanded ? (
                   <>

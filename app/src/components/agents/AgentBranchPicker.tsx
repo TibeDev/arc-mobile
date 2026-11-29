@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "../../lib/transport";
-import { Check, ChevronDown, GitBranch } from "lucide-react";
+import { Check, GitBranch } from "lucide-react";
 import usePopoverMaxHeight from "./usePopoverMaxHeight";
 
 type BranchStatus = {
@@ -79,7 +79,6 @@ export default function AgentBranchPicker({ root }: { root: string }) {
         className="agents-model-trigger agents-branch-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Switch project branch${status.branch ? ` (${status.branch})` : ""}`}
         title={`Switch project branch${status.branch ? ` (${status.branch})` : ""}`}
         onClick={() => {
           if (!open) void load();
@@ -88,7 +87,6 @@ export default function AgentBranchPicker({ root }: { root: string }) {
       >
         <GitBranch size={13} />
         <span>{status.branch || "No branch"}</span>
-        <ChevronDown size={12} />
       </button>
       {open ? (
         <div

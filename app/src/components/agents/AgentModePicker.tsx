@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
-  ChevronDown,
   Flame,
   Shield,
   Sparkles,
@@ -61,13 +60,11 @@ export default function AgentModePicker({
         className="agents-model-trigger agents-mode-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Permission mode: ${selected.label}`}
         title={`${selected.label}: ${selected.hint}`}
         onClick={() => setOpen((value) => !value)}
       >
         <SelectedIcon size={13} />
         <span>{selected.label}</span>
-        <ChevronDown size={12} />
       </button>
       {open ? (
         <div

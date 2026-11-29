@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import type { AgentModel, AgentProviderInstance } from "../../lib/agents/types";
 import ProviderIcon from "./ProviderIcon";
 import usePopoverMaxHeight from "./usePopoverMaxHeight";
@@ -64,13 +64,11 @@ export default function AgentModelPicker({
         className="agents-model-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Model: ${selected?.name || fallbackName || "Select model"}`}
         title={selected?.name || fallbackName || "Select model"}
         onClick={() => setOpen((value) => !value)}
       >
         <ProviderIcon driver={provider?.driver ?? "opencode"} />
         <span>{selected?.name || fallbackName || "Select model"}</span>
-        <ChevronDown size={12} />
       </button>
       {open ? (
         <div
@@ -83,6 +81,7 @@ export default function AgentModelPicker({
             <label className="agents-model-search">
               <Search size={14} />
               <input
+                autoFocus
                 type="text"
                 value={query}
                 placeholder="Search models..."

@@ -860,6 +860,7 @@
 .agents-branch-picker,
 .agents-mode-picker,
 .agents-model-picker {
+  position: relative;
   min-width: 0;
 }
 
@@ -1565,7 +1566,10 @@
 }
 
 .agents-open-in-menu {
-  min-width: 210px;
+  left: 0;
+  right: 0;
+  width: 100%;
+  min-width: 0;
 }
 
 .agents-open-in-menu .agents-open-in-option {
