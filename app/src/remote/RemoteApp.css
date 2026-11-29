@@ -1,0 +1,642 @@
+:root {
+  color-scheme: dark;
+  /* Arc Modern app theme + Modern color theme */
+  --app-canvas: #08090a;
+  --app-surface: #08090a;
+  --app-raised: #0f1011;
+  --app-secondary: #d0d6e0;
+  --app-border: #23252a;
+  --app-text: #f7f8f8;
+  --app-muted: #9aa0a9;
+  --app-hover: #141516;
+  --app-selected: #232326;
+  --app-accent: #5e6ad2;
+  /* Accent as text/icon on dark surfaces: #8a94ec clears 4.5:1 everywhere. */
+  --app-accent-strong: #8a94ec;
+  --app-accent-text: #ffffff;
+  --app-input: #1c1c1f;
+  --app-error: #eb5757;
+  --app-warning: #f0bf00;
+  --app-highlight: rgb(255 255 255 / 0.08);
+  --editor-font: "Berkeley Mono", "JetBrains Mono", ui-monospace, "SF Mono",
+    Menlo, Consolas, monospace;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-md: 14px;
+  --font-lg: 15px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  /* One safe-area owner: Capacitor SystemBars vars win, env() is the fallback. */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --touch-min: 44px;
+  --bg: var(--app-canvas);
+  --panel: var(--app-surface);
+  --line: var(--app-border);
+  --muted: var(--app-muted);
+  --text: var(--app-text);
+  --subtle: var(--app-muted);
+  --selected: var(--app-selected);
+  --hover: var(--app-hover);
+  --accent: var(--app-accent);
+  background: var(--app-canvas);
+  color: var(--app-text);
+  font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", system-ui, sans-serif;
+  font-size: var(--font-lg);
+  letter-spacing: -0.01em;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--app-canvas);
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+button,
+a,
+input,
+textarea,
+[contenteditable] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  filter: brightness(0.92);
+}
+
+button,
+input {
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[contenteditable]:focus-visible {
+  outline: 2px solid var(--app-accent-strong);
+  outline-offset: 2px;
+}
+
+.remote-shell {
+  display: flex;
+  flex-direction: column;
+  height: var(--app-vh, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  padding-top: var(--sat);
+  padding-left: var(--sal);
+  padding-right: var(--sar);
+}
+
+.remote-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.remote-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+
+.remote-topbar-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.remote-topbar-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--app-text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-topbar-rename {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--app-accent);
+  border-radius: var(--radius-md);
+  outline: none;
+  background: var(--app-input);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.remote-topbar-action {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--touch-min);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--app-muted);
+}
+
+.remote-topbar-action:active {
+  background: var(--app-selected);
+  color: var(--app-text);
+}
+
+.remote-bottom-nav {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 8px calc(6px + var(--sab));
+  border-top: 1px solid var(--app-border);
+  background: var(--app-canvas);
+  background: color-mix(in srgb, var(--app-canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: inset 0 1px 0 var(--app-highlight);
+}
+
+.remote-nav-item {
+  position: relative;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.remote-nav-item svg {
+  flex: 0 0 auto;
+}
+
+.remote-nav-item:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.remote-nav-item.active {
+  background: var(--app-selected);
+  color: var(--app-text);
+  box-shadow: inset 0 1px 0 var(--app-highlight);
+}
+
+.remote-nav-item.active svg {
+  color: var(--app-accent);
+}
+
+.remote-nav-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.remote-nav-badge {
+  position: absolute;
+  top: 5px;
+  right: calc(50% - 22px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.remote-banner {
+  padding: 6px 12px;
+  background: var(--app-warning);
+  color: #241a05;
+  font-size: var(--font-sm);
+}
+
+.remote-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.remote-main > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.remote-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  color: var(--app-muted);
+}
+
+.remote-center h1 {
+  margin: 0;
+  color: var(--app-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.remote-center p {
+  margin: 0;
+  max-width: 420px;
+  font-size: var(--font-sm);
+  line-height: 1.6;
+}
+
+.remote-error {
+  color: var(--app-error);
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: var(--font-sm);
+}
+
+.remote-note {
+  color: var(--app-muted);
+  padding: 10px 12px;
+  font-size: var(--font-sm);
+}
+
+.remote-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--app-canvas);
+}
+
+.remote-crumbs,
+.remote-file-toolbar {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--app-border);
+  flex-wrap: wrap;
+}
+
+.remote-crumb,
+.remote-icon {
+  min-height: var(--touch-min);
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--app-muted);
+  font-size: var(--font-sm);
+  text-decoration: none;
+}
+
+.remote-crumb:hover,
+.remote-icon:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.remote-refresh {
+  margin-left: auto;
+}
+
+.remote-file-path {
+  color: var(--app-muted);
+  font-family: var(--editor-font);
+  font-size: var(--font-sm);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  flex: 1;
+}
+
+.remote-entry {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--app-text);
+  font-size: 15px;
+  text-align: left;
+}
+
+.remote-entry:active {
+  background: var(--app-selected);
+}
+
+.remote-entry svg {
+  color: var(--app-muted);
+}
+
+.remote-entry:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.remote-size {
+  margin-left: auto;
+  color: var(--app-muted);
+  font-family: var(--editor-font);
+  font-size: var(--font-xs);
+}
+
+.remote-code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--app-canvas);
+}
+
+.remote-code .cm-editor {
+  height: 100%;
+  background: var(--app-canvas);
+  color: var(--app-text);
+  font-family: var(--editor-font);
+  font-size: 13px;
+}
+
+.remote-code .cm-gutters {
+  background: var(--app-canvas);
+  color: var(--app-muted);
+  border-right: 1px solid var(--app-border);
+}
+
+.remote-code .cm-content {
+  padding: 10px 0;
+}
+
+.cm-tok-keyword {
+  color: #c792ea;
+}
+
+.cm-tok-string {
+  color: #a5d6a7;
+}
+
+.cm-tok-number {
+  color: #f0bf00;
+}
+
+.cm-tok-comment {
+  color: var(--app-muted);
+  font-style: italic;
+}
+
+.remote-image {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 16px;
+}
+
+.remote-image img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.remote-file-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--app-text);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-skeleton {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+}
+
+.remote-skeleton-row {
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--app-raised) 0%,
+    var(--app-selected) 50%,
+    var(--app-raised) 100%
+  );
+  background-size: 200% 100%;
+  animation: remote-shimmer 1.4s linear infinite;
+}
+
+@keyframes remote-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.remote-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.remote-settings-page {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  gap: 24px;
+  padding: 16px;
+  background: var(--app-canvas);
+}
+
+.remote-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.remote-settings-section h2 {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.remote-settings-hosts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remote-host-row {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--app-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.remote-host-row span:last-child {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.remote-host-row.active {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 14%, transparent);
+}
+
+.remote-host-row.active span:last-child {
+  color: var(--app-accent-strong);
+}
+
+.remote-host-add {
+  border-style: dashed;
+  color: var(--app-accent-strong);
+}
+
+.remote-settings-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+
+.remote-settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.remote-settings-row dt {
+  color: var(--app-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.remote-settings-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--app-text);
+  font-size: 15px;
+}
+
+.remote-settings-danger {
+  margin-top: 4px;
+  min-height: var(--touch-min);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--app-error);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.remote-settings-danger:disabled {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

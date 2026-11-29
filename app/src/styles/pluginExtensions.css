@@ -1,0 +1,405 @@
+.plugin-status-bar {
+  height: 23px;
+  flex: 0 0 23px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.plugin-status-bar > span {
+  flex: 1;
+}
+.plugin-status-bar button {
+  height: 20px;
+  padding: 0 7px;
+  background: transparent;
+  color: var(--subtle);
+  font-size: var(--font-xs);
+}
+.plugin-status-bar button:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+.plugin-view-host {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+}
+.arc-plugin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-plugin-overlay, 120);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #000a;
+  backdrop-filter: var(--glass-overlay-filter);
+}
+.arc-plugin-modal {
+  width: min(560px, 94vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 20px 70px #000b;
+}
+.arc-plugin-modal > label {
+  color: var(--text);
+  font-size: var(--font-md);
+}
+.arc-plugin-modal > input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    12px "JetBrains Mono",
+    monospace;
+}
+.arc-plugin-modal > button {
+  height: 30px;
+  padding: 0 12px;
+  background: var(--selected);
+  color: var(--text);
+}
+.arc-dialog {
+  width: min(440px, 92vw);
+  gap: 14px;
+  padding: 18px;
+}
+.arc-dialog-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+}
+.arc-dialog-message {
+  color: var(--app-muted, #9aa0a9);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.arc-dialog-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #343a42);
+  border-radius: var(--radius-md, 6px);
+  background: var(--panel, #1d2227);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.arc-dialog-input:focus {
+  outline: 2px solid var(--accent, #5e6ad2);
+  outline-offset: 1px;
+}
+
+.arc-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.arc-dialog-actions .action-button {
+  min-height: 48px;
+  flex: 1;
+}
+
+.arc-sheet-overlay {
+  align-items: end;
+  padding: 0;
+}
+
+.arc-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(90vh, 90dvh);
+  border-radius: 18px 18px 0 0;
+  padding: 20px 18px calc(18px + var(--sab, env(safe-area-inset-bottom, 0px)));
+  border-bottom: 0;
+  animation: arc-sheet-in 180ms ease-out;
+}
+
+@keyframes arc-sheet-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 601px) {
+  .arc-sheet-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .arc-sheet {
+    width: min(440px, 92vw);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+  }
+}
+.arc-dialog-danger {
+  color: var(--ai-danger, #e06c75);
+}
+.arc-plugin-pick-list {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+}
+.arc-plugin-pick-item {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.arc-plugin-pick-item:hover,
+.arc-plugin-pick-item.selected {
+  background: var(--selected);
+}
+.arc-plugin-pick-item span {
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+.arc-plugin-error {
+  min-height: 14px;
+  color: #e06c75;
+  font-size: var(--font-sm);
+}
+.arc-plugin-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 44px;
+  z-index: var(--z-toast, 130);
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 14px 40px #0008;
+  font-size: var(--font-md);
+}
+.arc-plugin-toast.warning {
+  border-color: #c9a227;
+}
+.arc-plugin-toast.error {
+  border-color: #e06c75;
+}
+.arc-plugin-toast button {
+  padding: 3px 8px;
+  background: var(--selected);
+  color: var(--text);
+}
+.arc-plugin-diff {
+  width: min(1100px, 96vw);
+  height: min(760px, 88vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 20px 70px #000b;
+}
+.arc-plugin-diff h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-lg);
+}
+.arc-plugin-diff-columns {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+}
+.arc-plugin-diff-columns pre {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font:
+    11px/1.6 "JetBrains Mono",
+    monospace;
+  white-space: pre-wrap;
+}
+.arc-plugin-diff > button {
+  height: 30px;
+  align-self: end;
+  padding: 0 12px;
+  background: var(--selected);
+  color: var(--text);
+}
+.arc-plugin-output {
+  margin: 0;
+  padding: 12px;
+  color: var(--text);
+  font:
+    11px/1.6 "JetBrains Mono",
+    monospace;
+  white-space: pre-wrap;
+}
+.arc-plugin-tree {
+  display: grid;
+  gap: 2px;
+}
+.arc-plugin-tree-item {
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.arc-plugin-tree-item:hover {
+  background: var(--selected);
+}
+.arc-plugin-decoration {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+.plugin-svg-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+}
+.plugin-svg-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: currentColor;
+}
+.arc-plugin-code-lens {
+  margin-right: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font:
+    10px "JetBrains Mono",
+    monospace;
+  cursor: pointer;
+}
+.arc-plugin-code-lens:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.arc-plugin-inlay-hint {
+  margin: 0 3px;
+  padding: 0 3px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+  font:
+    9px "JetBrains Mono",
+    monospace;
+}
+.arc-plugin-hover {
+  max-width: 460px;
+  padding: 7px 9px;
+  color: var(--text);
+  font:
+    11px/1.5 "JetBrains Mono",
+    monospace;
+  white-space: pre-wrap;
+}
+.arc-semantic-token {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent);
+}
+.arc-semantic-class,
+.arc-semantic-type {
+  color: #e5c07b;
+}
+.arc-semantic-function,
+.arc-semantic-method {
+  color: #61afef;
+}
+.arc-semantic-variable,
+.arc-semantic-parameter {
+  color: #e06c75;
+}
+.arc-semantic-keyword {
+  color: #c678dd;
+}
+.arc-semantic-string {
+  color: #98c379;
+}
+.arc-semantic-number {
+  color: #d19a66;
+}
+.arc-semantic-comment {
+  color: #7f8790;
+  font-style: italic;
+}
+.arc-plugin-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.arc-plugin-tree-row > button.arc-plugin-tree-item {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.arc-plugin-tree-marker {
+  width: 10px;
+  flex: 0 0 10px;
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+.arc-plugin-tree-icon {
+  color: var(--muted);
+}
+.arc-plugin-tree-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+.arc-plugin-tree-action {
+  height: 20px;
+  padding: 0 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+.arc-plugin-tree-action:hover {
+  background: var(--selected);
+  color: var(--text);
+}
+.arc-plugin-tree-children {
+  display: grid;
+  gap: 2px;
+}
