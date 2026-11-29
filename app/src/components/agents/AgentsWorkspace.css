@@ -1564,6 +1564,18 @@
   border-radius: 6px 0 0 6px;
 }
 
+.agents-open-in-menu {
+  min-width: 210px;
+}
+
+.agents-open-in-menu .agents-open-in-option {
+  min-height: 38px;
+}
+
+.agents-open-in-option span {
+  flex: 1;
+}
+
 .agents-open-in-toggle {
   width: 28px;
   padding: 0;

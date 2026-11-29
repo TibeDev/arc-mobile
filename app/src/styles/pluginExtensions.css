@@ -38,8 +38,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #000a;
-  backdrop-filter: var(--glass-overlay-filter);
+  background: #0007;
 }
 .arc-plugin-modal {
   width: min(560px, 94vw);

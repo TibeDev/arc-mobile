@@ -4,10 +4,10 @@ import type { OpenInEditor } from "../../lib/agents/types";
 import EditorIcon from "./EditorIcon";
 
 const LABELS: Record<OpenInEditor, string> = {
-  arc: "Open in Arc",
-  vscode: "Open in VS Code",
-  cursor: "Open in Cursor",
-  zed: "Open in Zed",
+  arc: "Arc",
+  vscode: "VS Code",
+  cursor: "Cursor",
+  zed: "Zed",
 };
 
 export default function OpenInEditorButton({
@@ -50,8 +50,8 @@ export default function OpenInEditorButton({
         className="agents-open-in-main"
         onClick={() => onOpen(editor, targetPath)}
       >
-        Open in
-        <EditorIcon editor={editor} />
+        <EditorIcon editor={editor} size={15} />
+        Open in {LABELS[editor]}
       </button>
       <button
         type="button"
@@ -64,20 +64,21 @@ export default function OpenInEditorButton({
         <ChevronDown size={14} />
       </button>
       {open ? (
-        <div className="agents-row-menu" role="menu">
+        <div className="agents-row-menu agents-open-in-menu" role="menu">
           {editors.map((entry) => (
             <button
               key={entry}
               type="button"
               role="menuitem"
+              className="agents-open-in-option"
               onClick={() => {
                 onChange(entry);
                 setOpen(false);
                 onOpen(entry, targetPath);
               }}
             >
-              <EditorIcon editor={entry} />
-              {LABELS[entry]}
+              <EditorIcon editor={entry} size={16} />
+              <span>{LABELS[entry]}</span>
             </button>
           ))}
         </div>

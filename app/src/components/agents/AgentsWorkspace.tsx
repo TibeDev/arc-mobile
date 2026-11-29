@@ -195,7 +195,7 @@ export default function AgentsWorkspace({
 
   const openGithubClone = () => {
     setAddProjectDialogOpen(false);
-    setCloneDialogOpen(true);
+    window.setTimeout(() => setCloneDialogOpen(true), 0);
   };
 
   const openInEditorPath = async (path: string, editor: OpenInEditor) => {

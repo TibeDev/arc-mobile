@@ -60,7 +60,12 @@ export default function GithubCloneDialog({
     : repos;
 
   return createPortal(
-    <div className="agents-modal-overlay" onClick={onClose}>
+    <div
+      className="agents-modal-overlay"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <section
         className="agents-modal agents-clone-dialog"
         role="dialog"
