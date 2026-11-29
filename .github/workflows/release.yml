@@ -1,0 +1,171 @@
+name: Release
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Resolve version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.0.0-dev" >> "$GITHUB_ENV"
+          fi
+      - name: Build web assets
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Configure signing
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: app
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          cat > android/keystore.properties <<EOF
+          storeFile=release.keystore
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+      - name: Build signed release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: app/android
+        run: ./gradlew assembleRelease -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
+      - name: Build debug APK
+        if: env.ANDROID_KEYSTORE_BASE64 == ''
+        working-directory: app/android
+        run: ./gradlew assembleDebug -PversionName="$VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: app/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+  ios:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Resolve version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.0.0-dev" >> "$GITHUB_ENV"
+          fi
+      - name: Build web assets
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+      - name: Add and sync iOS platform
+        working-directory: app
+        run: |
+          [ -d ios ] || npx cap add ios
+          npx cap sync ios
+      - name: Configure Info.plist
+        working-directory: app
+        run: |
+          PLIST=ios/App/App/Info.plist
+          IOS_VERSION="${VERSION%%-*}"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $IOS_VERSION" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $IOS_VERSION" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $GITHUB_RUN_NUMBER" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Scan the Arc pairing QR code." "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string Connect to Arc on your local network." "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" || true
+      - name: Build unsigned IPA
+        working-directory: app/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then
+            project="-workspace App.xcworkspace -scheme App"
+          else
+            project="-project App.xcodeproj -target App"
+          fi
+          xcodebuild $project -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry ../../Arc-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: app/Arc-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s globstar nullglob
+          files=(artifacts/**/*.apk artifacts/**/*.ipa)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No build artifacts to release"
+            exit 1
+          fi
+          prerelease=""
+          case "$TAG" in
+            *-*) prerelease="--prerelease" ;;
+          esac
+          printf '%s\n' \
+            'First Arc Mobile beta.' \
+            '' \
+            'Android: install the debug-signed APK.' \
+            'iOS: unsigned IPA. Sign with your own certificate (Sideloadly, AltStore, Xcode) before installing.' \
+            'Pair from Arc desktop: Settings > Remote, then scan the QR or paste the link.' \
+            > NOTES.md
+          gh release create "$TAG" "${files[@]}" \
+            --title "Arc Mobile $TAG" \
+            $prerelease \
+            --notes-file NOTES.md

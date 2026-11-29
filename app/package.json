@@ -1,7 +1,7 @@
 {
   "name": "arc-mobile",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/barcode-scanner": "^3.1.5",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "@capacitor/network": "^8.0.1",
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.38.6",
