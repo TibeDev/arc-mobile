@@ -74,10 +74,15 @@ jobs:
             echo "Gradle failed (attempt $attempt), retrying in 30s" >&2
             sleep 30
           done
+      - name: Name APK
+        run: |
+          apk="$(find app/android/app/build/outputs/apk -name '*.apk' | head -1)"
+          test -n "$apk"
+          cp "$apk" app/android/arc-mobile.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: app/android/app/build/outputs/apk/**/*.apk
+          path: app/android/arc-mobile.apk
           if-no-files-found: error
 
   ios:
@@ -140,11 +145,11 @@ jobs:
           test -d "$app_path"
           mkdir -p Payload
           cp -R "$app_path" Payload/
-          zip -qry ../../Arc-unsigned.ipa Payload
+          zip -qry ../../arc-mobile.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios
-          path: app/Arc-unsigned.ipa
+          path: app/arc-mobile.ipa
           if-no-files-found: error
 
   release:
