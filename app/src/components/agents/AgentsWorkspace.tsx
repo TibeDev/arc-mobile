@@ -209,7 +209,17 @@ export default function AgentsWorkspace({
   const createThreadFor = async (projectId: string) => {
     const project = state.projects.find((entry) => entry.id === projectId);
     if (project && !(await ensureProjectTrusted(project))) return;
-    await store.createThreadFor(projectId, defaultProviderId);
+    const draft = state.threads.find(
+      (thread) =>
+        thread.projectId === projectId &&
+        !thread.archivedAt &&
+        !thread.hasMessages,
+    );
+    if (draft) {
+      await store.openThreadForProject(projectId, draft.id);
+    } else {
+      await store.createThreadFor(projectId, defaultProviderId);
+    }
     if (narrow) onSidebarHiddenChange(true);
   };
 

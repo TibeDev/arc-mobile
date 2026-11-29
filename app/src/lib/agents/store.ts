@@ -381,6 +381,10 @@ export const store = {
     if (!state.activeProjectId) return;
     await store.createThreadFor(state.activeProjectId, providerId, model);
   },
+  async openThreadForProject(projectId: string, threadId: string) {
+    setState({ activeProjectId: projectId, activeThreadId: threadId, detail: null });
+    await store.openThread(threadId);
+  },
   async openThread(threadId: string) {
     setState({ activeThreadId: threadId });
     try {

@@ -274,8 +274,9 @@ export default function AgentSidebar({
   const visibleProjects = projects.filter((project) => {
     if (!search) return true;
     if (project.name.toLowerCase().includes(search)) return true;
-    return (grouped.get(project.id) ?? []).some((thread) =>
-      thread.title.toLowerCase().includes(search),
+    return (grouped.get(project.id) ?? []).some(
+      (thread) =>
+        thread.hasMessages && thread.title.toLowerCase().includes(search),
     );
   });
 
@@ -344,6 +345,7 @@ export default function AgentSidebar({
             const projectThreads = grouped.get(project.id) ?? [];
             const projectChats = projectThreads.filter(
               (thread) =>
+                thread.hasMessages &&
                 (!thread.archivedAt || Boolean(search)) &&
                 (!search || thread.title.toLowerCase().includes(search)),
             );
@@ -353,9 +355,6 @@ export default function AgentSidebar({
                 (!search || thread.title.toLowerCase().includes(search)),
             );
             const isExpanded = search ? true : expanded.has(project.id);
-            const hasEmptyChat = projectThreads.some(
-              (thread) => !thread.archivedAt && !thread.hasMessages,
-            );
             const showArchived =
               !search && archivedOpen.has(project.id);
             return (
@@ -407,12 +406,7 @@ export default function AgentSidebar({
                     type="button"
                     className="agents-icon-button"
                     aria-label={`New chat in ${project.name}`}
-                    title={
-                      hasEmptyChat
-                        ? "Send a message in your empty chat first."
-                        : "New chat"
-                    }
-                    disabled={hasEmptyChat}
+                    title="New chat"
                     onClick={() => onNewThread(project.id)}
                   >
                     <Plus size={16} />
