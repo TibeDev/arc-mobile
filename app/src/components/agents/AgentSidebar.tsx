@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronRight,
   FolderPlus,
-  MoreHorizontal,
   PanelLeftClose,
   Pencil,
   Plus,
@@ -15,14 +14,17 @@ import {
 import { showArcDialog } from "../../lib/dialog";
 import type {
   AgentProject,
+  AgentProviderInstance,
   AgentThreadSummary,
   OpenInEditor,
 } from "../../lib/agents/types";
 import AgentStatusDot from "./AgentStatusDot";
+import ProviderIcon from "./ProviderIcon";
 
 export default function AgentSidebar({
   projects,
   threads,
+  providers,
   activeProjectId,
   activeThreadId,
   onAddProject,
@@ -41,6 +43,7 @@ export default function AgentSidebar({
 }: {
   projects: AgentProject[];
   threads: AgentThreadSummary[];
+  providers: AgentProviderInstance[];
   activeProjectId: string | null;
   activeThreadId: string | null;
   onAddProject: () => void;
@@ -63,10 +66,13 @@ export default function AgentSidebar({
   const [archivedOpen, setArchivedOpen] = useState<Set<string>>(new Set());
   const [renamingId, setRenamingId] = useState("");
   const [renameValue, setRenameValue] = useState("");
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    threadId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [query, setQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuTrigger = useRef<HTMLButtonElement | null>(null);
   const search = query.trim().toLowerCase();
 
   useEffect(() => {
@@ -80,17 +86,14 @@ export default function AgentSidebar({
   }, [activeProjectId]);
 
   useEffect(() => {
-    if (!menuId) return;
+    if (!contextMenu) return;
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (menuRef.current?.contains(target)) return;
-      if (target.closest("[data-row-menu]")) return;
-      setMenuId(null);
+      setContextMenu(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      menuTrigger.current?.focus();
-      setMenuId(null);
+      if (event.key === "Escape") setContextMenu(null);
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -98,7 +101,7 @@ export default function AgentSidebar({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuId]);
+  }, [contextMenu]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, AgentThreadSummary[]>();
@@ -111,7 +114,7 @@ export default function AgentSidebar({
   }, [threads]);
 
   const startRename = (thread: AgentThreadSummary) => {
-    setMenuId(null);
+    setContextMenu(null);
     setRenamingId(thread.id);
     setRenameValue(thread.title);
   };
@@ -124,7 +127,7 @@ export default function AgentSidebar({
   };
 
   const confirmDeleteThread = async (thread: AgentThreadSummary) => {
-    setMenuId(null);
+    setContextMenu(null);
     const choice = await showArcDialog({
       title: "Delete chat?",
       message: thread.worktreePath
@@ -139,7 +142,6 @@ export default function AgentSidebar({
   };
 
   const confirmRemoveProject = async (project: AgentProject) => {
-    setMenuId(null);
     const choice = await showArcDialog({
       title: "Remove project?",
       message: `Remove ${project.name} from Arc? Its chats, transcripts, and worktree changes will be deleted.`,
@@ -186,10 +188,21 @@ export default function AgentSidebar({
         </li>
       );
     }
+    const provider = providers.find(
+      (entry) => entry.id === thread.providerInstanceId,
+    );
     return (
       <li
         key={thread.id}
         className={thread.id === activeThreadId ? "active" : ""}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setContextMenu({
+            threadId: thread.id,
+            x: Math.min(event.clientX, window.innerWidth - 200),
+            y: Math.min(event.clientY, window.innerHeight - 170),
+          });
+        }}
       >
         <button
           type="button"
@@ -200,23 +213,20 @@ export default function AgentSidebar({
         >
           <AgentStatusDot status={thread.uiStatus} />
           <span>{thread.title}</span>
+          <span className="agents-thread-provider" title={provider?.label}>
+            <ProviderIcon
+              driver={provider?.driver ?? "opencode"}
+              size={13}
+            />
+          </span>
         </button>
-        <button
-          type="button"
-          className="agents-icon-button"
-          data-row-menu
-          aria-label="Chat actions"
-          aria-haspopup="menu"
-          aria-expanded={menuId === thread.id}
-          onClick={(event) => {
-            menuTrigger.current = event.currentTarget;
-            setMenuId((current) => (current === thread.id ? null : thread.id));
-          }}
-        >
-          <MoreHorizontal size={16} />
-        </button>
-        {menuId === thread.id ? (
-          <div className="agents-row-menu" role="menu" ref={menuRef}>
+        {contextMenu?.threadId === thread.id ? (
+          <div
+            className="agents-row-menu agents-context-menu"
+            role="menu"
+            ref={menuRef}
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+          >
             <button
               type="button"
               role="menuitem"
@@ -228,7 +238,7 @@ export default function AgentSidebar({
               type="button"
               role="menuitem"
               onClick={() => {
-                setMenuId(null);
+                setContextMenu(null);
                 onArchiveThread(thread.id, !thread.archivedAt);
               }}
             >
@@ -240,7 +250,7 @@ export default function AgentSidebar({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setMenuId(null);
+                  setContextMenu(null);
                   onOpenProjectInEditor(thread.worktreePath!, openInEditor);
                 }}
               >
@@ -322,7 +332,7 @@ export default function AgentSidebar({
             title="Add project"
             aria-label="Add project"
             onClick={() => {
-              setMenuId(null);
+              setContextMenu(null);
               onAddProject();
             }}
           >

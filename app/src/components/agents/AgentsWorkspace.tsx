@@ -244,6 +244,7 @@ export default function AgentsWorkspace({
           <AgentSidebar
             projects={state.projects}
             threads={state.threads}
+            providers={state.providers}
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
             onAddProject={openAddProjectDialog}

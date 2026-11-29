@@ -303,6 +303,7 @@ export const store = {
     }
   },
   async selectProject(projectId: string) {
+    if (state.activeProjectId === projectId) return;
     setState({ activeProjectId: projectId, activeThreadId: null, detail: null });
     await store.refreshThreads();
     const latest = [...state.threads]

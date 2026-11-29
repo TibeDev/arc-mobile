@@ -151,9 +151,6 @@ export default function AgentConversation({
     <section className="agents-conversation" aria-label="Conversation">
       <div className="agents-chat-topbar">
         <span className="agents-chat-topbar-title">{projectName}</span>
-        {thread.worktreePath ? (
-          <span className="agents-chat-topbar-worktree">• worktree</span>
-        ) : null}
         <OpenInEditorButton
           editor={openInEditor}
           editors={editors}
