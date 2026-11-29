@@ -214,15 +214,6 @@ export default function App() {
     if (choice === "unpair") await forget(environmentId ?? activeId ?? "");
   };
 
-  const pasteLink = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim()) setLink(text.trim());
-    } catch {
-      setError("Clipboard access is blocked. Paste the link manually.");
-    }
-  };
-
   if (screen.kind === "loading") {
     return (
       <main className="onboarding">
@@ -376,14 +367,6 @@ export default function App() {
           if (event.key === "Enter") void pair(link);
         }}
       />
-      <button
-        type="button"
-        className="onboarding-button onboarding-button--secondary"
-        disabled={busy}
-        onClick={() => void pasteLink()}
-      >
-        Paste link
-      </button>
       <button
         type="button"
         className="onboarding-button onboarding-button--secondary"
