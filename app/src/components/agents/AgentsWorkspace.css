@@ -188,7 +188,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 .agents-sidebar-section header h2 {
@@ -1456,8 +1456,7 @@
 }
 
 .agents-project-row:hover {
-  background: var(--app-hover, #202326);
-  border-radius: 6px;
+  background: transparent;
 }
 
 .agents-project-list li.agents-project-item.active > .agents-project-row {
