@@ -260,7 +260,7 @@ export default function AgentsWorkspace({
             }}
             onRemoveProject={(projectId) => void store.removeProject(projectId)}
             onNewThread={(projectId) => void createThreadFor(projectId)}
-            onHide={() => onSidebarHiddenChange(true)}
+            showHide={false}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
               if (narrow) onSidebarHiddenChange(true);
@@ -272,7 +272,6 @@ export default function AgentsWorkspace({
             onArchiveThread={(threadId, archived) =>
               void store.archiveThread(threadId, archived)
             }
-            onClose={narrow ? () => onSidebarHiddenChange(true) : undefined}
           />
         ) : null}
         {!narrow && (
