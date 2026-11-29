@@ -13,6 +13,9 @@ import type {
   AgentThread,
   AgentThreadDetail,
   AgentThreadSummary,
+  GithubCliStatus,
+  GithubRepo,
+  OpenInEditor,
   ProviderCommand,
   ProviderSkill,
   ProviderStatus,
@@ -99,6 +102,12 @@ export const agentsApi = {
   rejectQuestion: (questionId: string) =>
     invoke<void>("agent_question_reject", { questionId }),
   reconcile: () => invoke<void>("agent_reconcile"),
+  githubCliStatus: () => invoke<GithubCliStatus>("github_cli_status"),
+  githubListRepos: () => invoke<GithubRepo[]>("github_list_repos"),
+  githubCloneRepo: (slug: string, parent?: string | null) =>
+    invoke<string>("github_clone_repo", { slug, parent: parent ?? null }),
+  openProjectInEditor: (path: string, editor: OpenInEditor) =>
+    invoke<void>("open_project_in_editor", { path, editor }),
 };
 
 export type AgentsEventHandlers = {

@@ -3,17 +3,21 @@ import { showArcDialog } from "../../lib/dialog";
 import type {
   AgentModel,
   AgentModelRef,
+  AgentProject,
   AgentProviderInstance,
   AgentThreadDetail,
+  OpenInEditor,
   ProviderCommand,
   ProviderSkill,
   ProviderStatus,
 } from "../../lib/agents/types";
 import { store } from "../../lib/agents/store";
+import { ensureProjectTrusted } from "../../lib/agents/trust";
 import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
+import OpenInEditorButton from "./OpenInEditorButton";
 
 
 function formatWorked(startedAt: string, endedAt: string): string {
@@ -28,7 +32,13 @@ function formatWorked(startedAt: string, endedAt: string): string {
 
 export default function AgentConversation({
   detail,
+  project,
+  projectName,
   projectPath,
+  openInEditor,
+  onOpenInEditorChange,
+  onOpenInEditor,
+  editors,
   providers,
   status,
   models,
@@ -41,7 +51,13 @@ export default function AgentConversation({
   onProviderChange,
 }: {
   detail: AgentThreadDetail;
+  project: AgentProject;
+  projectName: string;
   projectPath: string;
+  openInEditor: OpenInEditor;
+  onOpenInEditorChange: (editor: OpenInEditor) => void;
+  onOpenInEditor: (editor: OpenInEditor, path: string) => void;
+  editors: OpenInEditor[];
   providers: AgentProviderInstance[];
   status: ProviderStatus | null;
   models: AgentModel[];
@@ -110,6 +126,7 @@ export default function AgentConversation({
   })();
 
   const send = async (text: string) => {
+    if (!(await ensureProjectTrusted(project))) return;
     if (
       confirmDirtyFiles &&
       dirtyPaths.length > 0 &&
@@ -132,6 +149,19 @@ export default function AgentConversation({
 
   return (
     <section className="agents-conversation" aria-label="Conversation">
+      <div className="agents-chat-topbar">
+        <span className="agents-chat-topbar-title">{projectName}</span>
+        {thread.worktreePath ? (
+          <span className="agents-chat-topbar-worktree">• worktree</span>
+        ) : null}
+        <OpenInEditorButton
+          editor={openInEditor}
+          editors={editors}
+          targetPath={thread.worktreePath ?? projectPath}
+          onOpen={onOpenInEditor}
+          onChange={onOpenInEditorChange}
+        />
+      </div>
       <AgentTranscript
         items={detail.items}
         activity={

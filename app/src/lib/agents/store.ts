@@ -96,6 +96,7 @@ function upsertThread(thread: AgentThread) {
     worktreePath: thread.worktreePath,
     updatedAt: thread.updatedAt,
     archivedAt: thread.archivedAt,
+    lastVisitedAt: thread.lastVisitedAt,
     hasMessages:
       existing?.hasMessages ??
       (state.detail?.thread.id === thread.id &&
@@ -278,14 +279,24 @@ export const store = {
   },
   async refreshThreads() {
     try {
-      const threads = await agentsApi.listThreads(state.activeProjectId ?? undefined);
+      const threads = await agentsApi.listThreads();
       const activeThreadId = state.activeThreadId;
+      const latest = [...threads]
+        .filter(
+          (thread) =>
+            thread.projectId === state.activeProjectId && !thread.archivedAt,
+        )
+        .sort((a, b) => {
+          const aKey = a.lastVisitedAt ?? a.updatedAt;
+          const bKey = b.lastVisitedAt ?? b.updatedAt;
+          return bKey.localeCompare(aKey);
+        })[0];
       setState({
         threads,
         activeThreadId:
           activeThreadId && threads.some((thread) => thread.id === activeThreadId)
             ? activeThreadId
-            : (threads[0]?.id ?? null),
+            : (latest?.id ?? null),
       });
     } catch (error) {
       fail(error);
@@ -294,18 +305,32 @@ export const store = {
   async selectProject(projectId: string) {
     setState({ activeProjectId: projectId, activeThreadId: null, detail: null });
     await store.refreshThreads();
-    if (state.activeThreadId) await store.openThread(state.activeThreadId);
+    const latest = [...state.threads]
+      .filter(
+        (thread) => thread.projectId === projectId && !thread.archivedAt,
+      )
+      .sort((a, b) => {
+        const aKey = a.lastVisitedAt ?? a.updatedAt;
+        const bKey = b.lastVisitedAt ?? b.updatedAt;
+        return bKey.localeCompare(aKey);
+      })[0];
+    if (latest) {
+      setState({ activeThreadId: latest.id });
+      await store.openThread(latest.id);
+    }
   },
-  async addProject(path?: string) {
+  async addProject(path?: string): Promise<AgentProject | null> {
     try {
       const selected = path ?? (await agentsApi.pickProject());
-      if (!selected) return;
+      if (!selected) return null;
       const project = await agentsApi.addProject(selected);
       await store.refreshProjects();
       await store.selectProject(project.id);
       setState({ error: "" });
+      return project;
     } catch (error) {
       fail(error);
+      return null;
     }
   },
   async removeProject(projectId: string) {
@@ -320,7 +345,7 @@ export const store = {
       fail(error);
     }
   },
-  async setTrust(projectId: string, trusted: boolean) {
+  async setTrust(projectId: string, trusted: boolean): Promise<boolean> {
     try {
       const project = await agentsApi.setProjectTrust(projectId, trusted);
       setState({
@@ -329,12 +354,13 @@ export const store = {
         ),
         error: "",
       });
+      return true;
     } catch (error) {
       fail(error);
+      return false;
     }
   },
-  async createThread(providerId?: string, model?: AgentModelRef) {
-    const projectId = state.activeProjectId;
+  async createThreadFor(projectId: string, providerId?: string, model?: AgentModelRef) {
     const provider = providerId
       ? state.providers.find((entry) => entry.id === providerId)
       : (state.providers.find((entry) => entry.id === state.status?.instanceId) ??
@@ -343,12 +369,16 @@ export const store = {
     try {
       const thread = await agentsApi.createThread(projectId, provider.id, model);
       upsertThread(thread);
-      setState({ activeThreadId: thread.id });
+      setState({ activeProjectId: projectId, activeThreadId: thread.id });
       await store.openThread(thread.id);
       setState({ error: "" });
     } catch (error) {
       fail(error);
     }
+  },
+  async createThread(providerId?: string, model?: AgentModelRef) {
+    if (!state.activeProjectId) return;
+    await store.createThreadFor(state.activeProjectId, providerId, model);
   },
   async openThread(threadId: string) {
     setState({ activeThreadId: threadId });
@@ -539,6 +569,9 @@ export const store = {
     } catch (error) {
       fail(error);
     }
+  },
+  setError(error: string) {
+    setState({ error });
   },
   clearError() {
     setState({ error: "" });

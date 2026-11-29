@@ -6,11 +6,14 @@ import type {
 } from "react";
 import { MessagesSquare, Plus, X } from "lucide-react";
 import { store } from "../../lib/agents/store";
+import { ensureProjectTrusted } from "../../lib/agents/trust";
+import type { OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
 import "../../styles/controls.css";
 import AgentConversation from "./AgentConversation";
 import AgentSidebar from "./AgentSidebar";
+import GithubCloneDialog from "./GithubCloneDialog";
 import "./AgentsWorkspace.css";
 
 const MIN_SIDEBAR_WIDTH = 200;
@@ -28,13 +31,12 @@ export default function AgentsWorkspace({
   onSidebarWidthChange,
   onSidebarHiddenChange,
   stopProviderOnUnmount = true,
-  allowOpenInEditor = true,
   addProjectMode = "pick",
 }: {
   editorWorkspace: string;
   editorDirtyPaths: string[];
   confirmDirtyFiles: boolean;
-  onOpenProjectInEditor: (path: string) => void;
+  onOpenProjectInEditor: (path: string, editor: OpenInEditor) => Promise<void>;
   onSaveAllDirty: () => Promise<boolean>;
   enabledProviderIds: string[];
   sidebarWidth: number;
@@ -42,13 +44,14 @@ export default function AgentsWorkspace({
   onSidebarWidthChange: (width: number) => void;
   onSidebarHiddenChange: (hidden: boolean) => void;
   stopProviderOnUnmount?: boolean;
-  allowOpenInEditor?: boolean;
   addProjectMode?: "pick" | "path";
 }) {
   const state = useAgentsStore();
   const pageRef = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+  const [openInEditor, setOpenInEditor] = useState<OpenInEditor>("vscode");
   const drag = useRef({
     startX: 0,
     startWidth: 0,
@@ -167,17 +170,38 @@ export default function AgentsWorkspace({
     state.status?.running,
   ]);
 
-  const addProject = async () => {
-    if (addProjectMode === "path") {
-      const path = await showArcPrompt({
-        title: "Add project",
-        placeholder: "/absolute/path/to/project",
-        confirmLabel: "Add",
-      });
-      if (path) void store.addProject(path);
+  const addProject = async (kind: "local" | "github" = "local") => {
+    if (kind === "github") {
+      setCloneDialogOpen(true);
       return;
     }
-    void store.addProject();
+    let path: string | undefined;
+    if (addProjectMode === "path") {
+      path =
+        (await showArcPrompt({
+          title: "Add project",
+          placeholder: "/absolute/path/to/project",
+          confirmLabel: "Add",
+        })) ?? undefined;
+      if (!path) return;
+    }
+    const project = await store.addProject(path);
+    if (project) await ensureProjectTrusted(project);
+  };
+
+  const openInEditorPath = async (path: string, editor: OpenInEditor) => {
+    try {
+      await onOpenProjectInEditor(path, editor);
+    } catch (cause) {
+      store.setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const createThreadFor = async (projectId: string) => {
+    const project = state.projects.find((entry) => entry.id === projectId);
+    if (project && !(await ensureProjectTrusted(project))) return;
+    await store.createThreadFor(projectId, defaultProviderId);
+    if (narrow) onSidebarHiddenChange(true);
   };
 
   return (
@@ -213,20 +237,17 @@ export default function AgentsWorkspace({
             threads={state.threads}
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
-            onAddProject={() => void addProject()}
+            onAddProject={(kind) => void addProject(kind)}
             onSelectProject={(projectId) => {
               void store.selectProject(projectId);
               if (narrow) onSidebarHiddenChange(true);
             }}
             onRemoveProject={(projectId) => void store.removeProject(projectId)}
-            onSetTrust={(projectId, trusted) =>
-              void store.setTrust(projectId, trusted)
-            }
-            onOpenProjectInEditor={onOpenProjectInEditor}
-            onNewThread={() => {
-              void store.createThread(defaultProviderId);
-              if (narrow) onSidebarHiddenChange(true);
+            onOpenProjectInEditor={(path, editor) => {
+              void openInEditorPath(path, editor);
             }}
+            onNewThread={(projectId) => void createThreadFor(projectId)}
+            openInEditor={openInEditor}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
               if (narrow) onSidebarHiddenChange(true);
@@ -238,7 +259,8 @@ export default function AgentsWorkspace({
             onArchiveThread={(threadId, archived) =>
               void store.archiveThread(threadId, archived)
             }
-            showOpenInEditor={allowOpenInEditor}
+            editors={["vscode", "cursor", "zed"]}
+            showHide={false}
             onClose={narrow ? () => onSidebarHiddenChange(true) : undefined}
           />
         ) : null}
@@ -260,7 +282,13 @@ export default function AgentsWorkspace({
           <AgentConversation
             key={state.detail.thread.id}
             detail={state.detail}
+            project={activeProject}
+            projectName={activeProject.name}
             projectPath={activeProject.path}
+            openInEditor={openInEditor}
+            onOpenInEditorChange={setOpenInEditor}
+            onOpenInEditor={(editor, path) => void openInEditorPath(path, editor)}
+            editors={["vscode", "cursor", "zed"]}
             providers={conversationProviders}
             status={state.status}
             models={
@@ -300,7 +328,7 @@ export default function AgentsWorkspace({
                 className="action-button"
                 onClick={() => {
                   if (activeProject) {
-                    void store.createThread(defaultProviderId);
+                    void createThreadFor(activeProject.id);
                   } else {
                     void addProject();
                   }
@@ -313,6 +341,9 @@ export default function AgentsWorkspace({
           </section>
         )}
       </div>
+      {cloneDialogOpen ? (
+        <GithubCloneDialog onClose={() => setCloneDialogOpen(false)} />
+      ) : null}
     </main>
   );
 }

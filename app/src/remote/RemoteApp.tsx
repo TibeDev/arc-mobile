@@ -3,6 +3,7 @@ import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import { showArcDialog } from "../lib/dialog";
 import { registerBackHandler } from "../lib/back";
+import { agentsApi } from "../lib/agents/api";
 import { store } from "../lib/agents/store";
 import { useAgentsStore } from "../lib/agents/useAgentsStore";
 import { closeTransport, listen, setTransport } from "../lib/transport";
@@ -381,7 +382,9 @@ export default function RemoteApp({
             editorWorkspace={session.workspace ?? ""}
             editorDirtyPaths={[]}
             confirmDirtyFiles={false}
-            onOpenProjectInEditor={() => undefined}
+            onOpenProjectInEditor={(path, editor) =>
+              agentsApi.openProjectInEditor(path, editor)
+            }
             onSaveAllDirty={async () => true}
             enabledProviderIds={enabledProviderIds}
             sidebarWidth={sidebarWidth}
@@ -389,7 +392,6 @@ export default function RemoteApp({
             onSidebarWidthChange={setSidebarWidth}
             onSidebarHiddenChange={setSidebarHidden}
             stopProviderOnUnmount={false}
-            allowOpenInEditor={false}
             addProjectMode="path"
           />
         )}

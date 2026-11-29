@@ -52,7 +52,23 @@ export type AgentThreadSummary = Pick<
   | "worktreePath"
   | "updatedAt"
   | "archivedAt"
+  | "lastVisitedAt"
 > & { hasMessages: boolean };
+
+export type OpenInEditor = "arc" | "vscode" | "cursor" | "zed";
+
+export type GithubCliStatus = {
+  gitInstalled: boolean;
+  ghInstalled: boolean;
+  authenticated: boolean;
+};
+
+export type GithubRepo = {
+  nameWithOwner: string;
+  description?: string;
+  isPrivate: boolean;
+  updatedAt: string;
+};
 
 export type AgentRun = {
   id: string;
