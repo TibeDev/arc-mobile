@@ -20,7 +20,6 @@ import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
-import OpenInEditorButton from "./OpenInEditorButton";
 
 
 function formatWorked(startedAt: string, endedAt: string): string {
@@ -42,11 +41,6 @@ export default function AgentConversation({
   projectPath,
   sidebarOpen = true,
   onToggleSidebar,
-  openInEditor,
-  onOpenInEditorChange,
-  onOpenInEditor,
-  editors,
-  allowWorktreeOpen = true,
   providers,
   status,
   modelsByProvider,
@@ -228,15 +222,6 @@ export default function AgentConversation({
           </IconButton>
         ) : null}
         <span className="agents-chat-topbar-title">{projectName}</span>
-        <OpenInEditorButton
-          editor={openInEditor}
-          editors={editors}
-          targetPath={
-            allowWorktreeOpen ? thread.worktreePath ?? projectPath : projectPath
-          }
-          onOpen={onOpenInEditor}
-          onChange={onOpenInEditorChange}
-        />
       </div>
       {child ? (
         <>
