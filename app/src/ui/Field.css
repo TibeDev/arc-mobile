@@ -1,0 +1,26 @@
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.ui-field-label {
+  color: var(--app-secondary);
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+
+.ui-field-hint,
+.ui-field-error {
+  font-size: var(--font-sm);
+  line-height: var(--leading-normal);
+}
+
+.ui-field-hint {
+  color: var(--app-muted);
+}
+
+.ui-field-error {
+  color: var(--app-error);
+}

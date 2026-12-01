@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { OpenInEditor } from "../../lib/agents/types";
 import EditorIcon from "./EditorIcon";
+import { Button, IconButton } from "../../ui";
 
 const LABELS: Record<OpenInEditor, string> = {
   arc: "Arc",
@@ -45,24 +46,25 @@ export default function OpenInEditorButton({
 
   return (
     <div className="agents-open-in" ref={rootRef}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="agents-open-in-main"
         onClick={() => onOpen(editor, targetPath)}
       >
         <EditorIcon editor={editor} size={15} />
         Open in {LABELS[editor]}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <IconButton
+        label="Choose editor"
+        size="sm"
         className="agents-open-in-toggle"
-        aria-label="Choose editor"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
         <ChevronDown size={14} />
-      </button>
+      </IconButton>
       {open ? (
         <div className="agents-row-menu agents-open-in-menu" role="menu">
           {editors.map((entry) => (

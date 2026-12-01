@@ -1,5 +1,5 @@
-import { createPortal } from "react-dom";
-import { FolderPlus, Github, X } from "lucide-react";
+import { FolderPlus, Github } from "lucide-react";
+import { Button, Dialog } from "../../ui";
 
 export default function AddProjectDialog({
   onLocal,
@@ -10,47 +10,24 @@ export default function AddProjectDialog({
   onGithub: () => void;
   onClose: () => void;
 }) {
-  return createPortal(
-    <div
-      className="agents-modal-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        className="agents-modal agents-add-project-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add project"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header>
-          <h2>Add project</h2>
-          <button
-            type="button"
-            className="agents-icon-button"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <X size={16} />
-          </button>
-        </header>
-        <button type="button" className="agents-add-project-choice" onClick={onLocal}>
+  return (
+    <Dialog open title="Add project" size="sm" className="agents-add-project-dialog" onClose={onClose}>
+      <div className="agents-add-project-choices">
+        <Button variant="ghost" className="agents-add-project-choice" onClick={onLocal}>
           <FolderPlus size={20} />
           <span>
             <strong>Local project</strong>
             <small>Open a folder on this computer.</small>
           </span>
-        </button>
-        <button type="button" className="agents-add-project-choice" onClick={onGithub}>
+        </Button>
+        <Button variant="ghost" className="agents-add-project-choice" onClick={onGithub}>
           <Github size={20} />
           <span>
             <strong>Clone from GitHub</strong>
             <small>Choose a repository and clone it.</small>
           </span>
-        </button>
-      </section>
-    </div>,
-    document.querySelector(".app-shell") ?? document.body,
+        </Button>
+      </div>
+    </Dialog>
   );
 }

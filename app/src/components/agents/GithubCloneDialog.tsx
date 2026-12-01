@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Github, LoaderCircle, X } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { agentsApi } from "../../lib/agents/api";
 import { store } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
 import type { GithubCliStatus, GithubRepo } from "../../lib/agents/types";
+import { Badge, Button, Dialog, Input } from "../../ui";
 
 export default function GithubCloneDialog({
   onClose,
@@ -59,99 +59,80 @@ export default function GithubCloneDialog({
     ? repos.filter((repo) => repo.nameWithOwner.toLowerCase().includes(search))
     : repos;
 
-  return createPortal(
-    <div
-      className="agents-modal-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+  return (
+    <Dialog
+      open
+      title="Clone from GitHub"
+      size="lg"
+      className="agents-clone-dialog"
+      closeButton
+      onClose={onClose}
     >
-      <section
-        className="agents-modal agents-clone-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Clone from GitHub"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header>
-          <Github size={18} />
-          <h2>Clone from GitHub</h2>
-          <button
-            type="button"
-            className="agents-icon-button"
-            aria-label="Close"
-            onClick={onClose}
-          >
-            <X size={16} />
-          </button>
-        </header>
-        {loading ? (
-          <p className="agents-dialog-hint">
-            <LoaderCircle size={15} className="github-spin" /> Checking GitHub
-            setup…
+      {loading ? (
+        <p className="agents-dialog-hint">
+          <LoaderCircle size={15} className="github-spin" /> Checking GitHub
+          setup…
+        </p>
+      ) : !status?.ghInstalled || !status.authenticated ? (
+        <div className="agents-dialog-hint">
+          <p>
+            Connect GitHub in Arc on your computer, then check again.
           </p>
-        ) : !status?.ghInstalled || !status.authenticated ? (
-          <div className="agents-dialog-hint">
-            <p>
-              Connect GitHub in Arc on your computer, then check again.
-            </p>
-            <div className="agents-dialog-actions">
-              <button
-                type="button"
-                className="action-button"
-                disabled={busy}
-                onClick={() => void refresh()}
-              >
-                Check again
-              </button>
-            </div>
+          <div className="agents-dialog-actions">
+            <Button
+              type="button"
+              className="action-button"
+              disabled={busy}
+              onClick={() => void refresh()}
+            >
+              Check again
+            </Button>
           </div>
-        ) : (
-          <>
-            <label className="agents-clone-search">
-              <input
-                type="search"
-                value={query}
-                placeholder="Search repositories"
-                aria-label="Search repositories"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <ul className="agents-repo-list">
-              {visible.map((repo) => (
-                <li key={repo.nameWithOwner}>
-                  <div>
-                    <strong>{repo.nameWithOwner}</strong>
-                    <span className="agents-repo-badge">
-                      {repo.isPrivate ? "Private" : "Public"}
-                    </span>
-                    {repo.description ? <p>{repo.description}</p> : null}
-                    <p>{new Date(repo.updatedAt).toLocaleDateString()}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="action-button"
-                    disabled={busy}
-                    onClick={() => void clone(repo)}
-                  >
-                    Clone
-                  </button>
-                </li>
-              ))}
-              {visible.length === 0 ? (
-                <li className="agents-empty-hint">No repositories found.</li>
-              ) : null}
-            </ul>
-            {repos.length >= 200 ? (
-              <p className="agents-dialog-hint">
-                Showing the 200 most recently updated repositories.
-              </p>
+        </div>
+      ) : (
+        <>
+          <label className="agents-clone-search">
+            <Input
+              type="search"
+              value={query}
+              placeholder="Search repositories"
+              aria-label="Search repositories"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <ul className="agents-repo-list">
+            {visible.map((repo) => (
+              <li key={repo.nameWithOwner}>
+                <div>
+                  <strong>{repo.nameWithOwner}</strong>
+                  <Badge className="agents-repo-badge">
+                    {repo.isPrivate ? "Private" : "Public"}
+                  </Badge>
+                  {repo.description ? <p>{repo.description}</p> : null}
+                  <p>{new Date(repo.updatedAt).toLocaleDateString()}</p>
+                </div>
+                <Button
+                  type="button"
+                  className="action-button"
+                  disabled={busy}
+                  onClick={() => void clone(repo)}
+                >
+                  Clone
+                </Button>
+              </li>
+            ))}
+            {visible.length === 0 ? (
+              <li className="agents-empty-hint">No repositories found.</li>
             ) : null}
-          </>
-        )}
-        {error ? <div className="agents-dialog-error">{error}</div> : null}
-      </section>
-    </div>,
-    document.querySelector(".app-shell") ?? document.body,
+          </ul>
+          {repos.length >= 200 ? (
+            <p className="agents-dialog-hint">
+              Showing the 200 most recently updated repositories.
+            </p>
+          ) : null}
+        </>
+      )}
+      {error ? <div className="agents-dialog-error">{error}</div> : null}
+    </Dialog>
   );
 }

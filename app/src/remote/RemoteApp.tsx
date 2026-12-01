@@ -5,6 +5,7 @@ import { showArcDialog } from "../lib/dialog";
 import { registerBackHandler } from "../lib/back";
 import { store } from "../lib/agents/store";
 import { useAgentsStore } from "../lib/agents/useAgentsStore";
+import type { OpenInEditor } from "../lib/agents/types";
 import { closeTransport, listen, setTransport } from "../lib/transport";
 import { createWebSocketTransport } from "./transport";
 import type { Bootstrap } from "./session";
@@ -31,6 +32,12 @@ export default function RemoteApp({
   const [connection, setConnection] = useState<"open" | "closed">("open");
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [sidebarHidden, setSidebarHidden] = useState(true);
+  const [openInEditor, setOpenInEditor] = useState<OpenInEditor>(() => {
+    const saved = localStorage.getItem("arc.remote.agentOpenInEditor");
+    return saved === "vscode" || saved === "cursor" || saved === "zed"
+      ? saved
+      : "vscode";
+  });
   const [disconnecting, setDisconnecting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
@@ -45,6 +52,10 @@ export default function RemoteApp({
     transportRef.current = createWebSocketTransport(setConnection);
     setTransport(transportRef.current);
   }
+
+  useEffect(() => {
+    localStorage.setItem("arc.remote.agentOpenInEditor", openInEditor);
+  }, [openInEditor]);
 
   useEffect(() => {
     const transport = transportRef.current;
@@ -388,6 +399,10 @@ export default function RemoteApp({
             sidebarHidden={sidebarHidden}
             onSidebarWidthChange={setSidebarWidth}
             onSidebarHiddenChange={setSidebarHidden}
+            onOpenProjectInEditor={() => undefined}
+            openInEditor={openInEditor}
+            onOpenInEditorChange={setOpenInEditor}
+            allowOpenInEditor={false}
             showSidebarToggle={false}
             stopProviderOnUnmount={false}
             addProjectMode="path"

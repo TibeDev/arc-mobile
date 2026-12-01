@@ -1,0 +1,123 @@
+.action-button {
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--app-raised);
+  color: var(--app-text);
+  font: inherit;
+  font-size: var(--font-md);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    opacity var(--motion-fast) var(--ease-standard);
+}
+
+.action-button:hover:not(:disabled) {
+  background: var(--app-selected);
+}
+
+.action-button--primary {
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+}
+
+.action-button--primary:hover:not(:disabled) {
+  background: var(--app-accent-strong);
+}
+
+.action-button--secondary {
+  background: var(--app-raised);
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+.action-button--secondary:hover:not(:disabled) {
+  background: var(--app-selected);
+}
+
+.action-button--ghost {
+  background: transparent;
+  color: var(--app-secondary);
+}
+
+.action-button--ghost:hover:not(:disabled) {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.action-button--danger {
+  background: var(--app-error);
+  color: var(--app-accent-text);
+}
+
+.action-button--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--app-error) 84%, var(--app-text));
+}
+
+.action-button--sm {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-md);
+  gap: var(--space-xs);
+  font-size: var(--font-sm);
+}
+
+.action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.action-button--compact {
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+  flex: 0 0 var(--control-height-md);
+  justify-content: center;
+  padding: 0;
+}
+
+.action-button--compact.action-button--sm {
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  flex-basis: var(--control-height-sm);
+}
+
+.action-button.is-loading {
+  position: relative;
+  color: transparent;
+}
+
+.ui-button-content {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.ui-button-spinner {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-circle);
+  color: var(--app-text);
+  animation: ui-button-spin 700ms linear infinite;
+}
+
+.action-button--primary .ui-button-spinner,
+.action-button--danger .ui-button-spinner {
+  color: var(--app-accent-text);
+}
+
+@keyframes ui-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

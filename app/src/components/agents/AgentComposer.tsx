@@ -1,15 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, FileText, Paperclip, Square, X } from "lucide-react";
 import type {
+  AgentContextUsage,
   AgentModel,
   AgentPermissionMode,
   AgentProviderInstance,
   ProviderCommand,
   ProviderSkill,
 } from "../../lib/agents/types";
+import { IconButton } from "../../ui";
 import AgentBranchPicker from "./AgentBranchPicker";
 import AgentModePicker from "./AgentModePicker";
 import AgentModelPicker from "./AgentModelPicker";
+
+function formatCompactTokens(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
+  return String(value);
+}
 
 const ARC_FILE_MIME = "application/x-arc-file";
 
@@ -138,6 +146,8 @@ export default function AgentComposer({
   permissionMode,
   onPermissionModeChange,
   providerRunning,
+  contextUsage,
+  contextWindow,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
@@ -154,6 +164,8 @@ export default function AgentComposer({
   permissionMode: AgentPermissionMode;
   onPermissionModeChange: (mode: AgentPermissionMode) => void;
   providerRunning: boolean;
+  contextUsage?: AgentContextUsage;
+  contextWindow?: number;
 }) {
   const [value, setValue] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -456,6 +468,25 @@ export default function AgentComposer({
     onSend(paths.length ? `${text}\n\nAttached files:\n${paths.join("\n")}` : text);
   };
 
+  const contextSize =
+    contextUsage && contextWindow && contextWindow > 0
+      ? contextWindow
+      : undefined;
+  const contextPercent =
+    contextUsage && contextSize
+      ? Math.round((contextUsage.used / contextSize) * 100)
+      : 0;
+  const contextText = contextUsage
+    ? contextSize !== undefined
+      ? `Context ${formatCompactTokens(contextUsage.used)} / ${formatCompactTokens(contextSize)} (${contextPercent}%)`
+      : `${formatCompactTokens(contextUsage.used)} tokens in context`
+    : null;
+  const contextTitle = contextUsage
+    ? contextSize !== undefined
+      ? `Context: ${contextUsage.used.toLocaleString("en-US")} of ${contextSize.toLocaleString("en-US")} tokens, ${contextPercent} percent`
+      : `Context: ${contextUsage.used.toLocaleString("en-US")} tokens`
+    : undefined;
+
   return (
     <div className="agents-composer">
       {hints.length ? (
@@ -489,7 +520,7 @@ export default function AgentComposer({
                 />
               ) : (
                 <span className="agents-file-chip-thumb agents-file-kind-icon">
-                  <FileText size={13} />
+                  <FileText size={15} />
                 </span>
               )}
               <span
@@ -646,15 +677,12 @@ export default function AgentComposer({
         />
         <div className="agents-composer-toolbar">
           {hasTauri && (
-            <button
-              type="button"
-              className="agents-icon-button"
-              title="Attach files"
-              aria-label="Attach files"
+            <IconButton
+              label="Attach files"
               onClick={() => void pickFiles()}
             >
               <Paperclip size={15} />
-            </button>
+            </IconButton>
           )}
           <div className="agents-composer-controls">
             <AgentBranchPicker root={projectPath} />
@@ -672,30 +700,37 @@ export default function AgentComposer({
               providerRunning={providerRunning}
             />
             {busy ? (
-              <button
-                type="button"
+              <IconButton
+                label="Stop"
                 className="agents-composer-send agents-composer-stop"
                 onClick={onStop}
                 title="Stop the running request"
-                aria-label="Stop"
               >
                 <Square size={14} />
-              </button>
+              </IconButton>
             ) : (
-              <button
-                type="button"
+              <IconButton
+                label="Send"
                 className="agents-composer-send"
                 onClick={submit}
                 disabled={!value.trim()}
                 title="Send"
-                aria-label="Send"
               >
                 <ArrowUp size={16} />
-              </button>
+              </IconButton>
             )}
           </div>
         </div>
       </div>
+      {contextText ? (
+        <div
+          className="agents-context-usage"
+          title={contextTitle}
+          aria-label={contextTitle}
+        >
+          {contextText}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { AgentPermissionMode } from "../../lib/agents/types";
+import { Button } from "../../ui";
 import usePopoverMaxHeight from "./usePopoverMaxHeight";
 
 const MODES: Array<{
@@ -55,17 +56,18 @@ export default function AgentModePicker({
 
   return (
     <div className="agents-mode-picker" ref={rootRef}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="agents-model-trigger agents-mode-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
         title={`${selected.label}: ${selected.hint}`}
         onClick={() => setOpen((value) => !value)}
       >
-        <SelectedIcon size={13} />
+        <SelectedIcon size={15} />
         <span>{selected.label}</span>
-      </button>
+      </Button>
       {open ? (
         <div
           className="agents-mode-popover"
@@ -88,13 +90,13 @@ export default function AgentModePicker({
               }}
             >
               <span className="agents-mode-option">
-                <Icon size={13} />
+                <Icon size={15} />
                 <span>
                   {entry.label}
                   <small>{entry.hint}</small>
                 </span>
               </span>
-              {entry.value === mode ? <Check size={13} /> : null}
+              {entry.value === mode ? <Check size={15} /> : null}
             </button>
             );
           })}
