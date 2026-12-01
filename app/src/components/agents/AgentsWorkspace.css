@@ -1777,10 +1777,10 @@
     justify-content: center;
   }
 
-  .agents-branch-trigger > span,
-  .agents-mode-trigger > span,
-  .agents-model-trigger > span,
-  .agents-model-trigger > svg:last-child {
+  .agents-branch-trigger .ui-button-content > span,
+  .agents-mode-trigger .ui-button-content > span,
+  .agents-model-trigger .ui-button-content > span,
+  .agents-model-trigger .ui-button-content > svg:last-child {
     display: none;
   }
 }

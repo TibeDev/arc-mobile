@@ -158,7 +158,12 @@ export default function AgentTranscript({
   const hidden = Math.max(0, combined.length - 500);
   const visible = hidden ? combined.slice(hidden) : combined;
   return (
-    <div className="agents-transcript" role="log" aria-live="polite" ref={scroller}>
+    <div
+      className="agents-transcript"
+      role="log"
+      aria-live={activity ? "off" : "polite"}
+      ref={scroller}
+    >
       {hidden ? (
         <p className="agents-transcript-truncated">
           {hidden} earlier items are kept on disk.

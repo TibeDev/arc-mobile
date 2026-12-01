@@ -35,6 +35,7 @@ export default function AgentsWorkspace({
   onSidebarHiddenChange,
   stopProviderOnUnmount = true,
   allowOpenInEditor = true,
+  allowWorktreeOpen = true,
   addProjectMode = "pick",
   openInEditor = "arc",
   onOpenInEditorChange = () => undefined,
@@ -53,6 +54,7 @@ export default function AgentsWorkspace({
   onSidebarHiddenChange: (hidden: boolean) => void;
   stopProviderOnUnmount?: boolean;
   allowOpenInEditor?: boolean;
+  allowWorktreeOpen?: boolean;
   addProjectMode?: "pick" | "path";
   openInEditor?: OpenInEditor;
   onOpenInEditorChange?: (editor: OpenInEditor) => void;
@@ -288,6 +290,7 @@ export default function AgentsWorkspace({
               void openInEditorPath(path, editor)
             }
             onRevealProject={onRevealProject}
+            allowWorktreeOpen={allowWorktreeOpen}
             onNewThread={(projectId) => void createThreadFor(projectId)}
             openInEditor={openInEditor}
             onOpenThread={(threadId) => {
@@ -342,6 +345,7 @@ export default function AgentsWorkspace({
             openInEditor={openInEditor}
             onOpenInEditorChange={onOpenInEditorChange}
             onOpenInEditor={(editor, path) => void openInEditorPath(path, editor)}
+            allowWorktreeOpen={allowWorktreeOpen}
             editors={
               allowOpenInEditor
                 ? ["arc", "vscode", "cursor", "zed"]

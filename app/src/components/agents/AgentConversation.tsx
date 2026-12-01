@@ -46,6 +46,7 @@ export default function AgentConversation({
   onOpenInEditorChange,
   onOpenInEditor,
   editors,
+  allowWorktreeOpen = true,
   providers,
   status,
   modelsByProvider,
@@ -68,6 +69,7 @@ export default function AgentConversation({
   onOpenInEditorChange: (editor: OpenInEditor) => void;
   onOpenInEditor: (editor: OpenInEditor, path: string) => void;
   editors: OpenInEditor[];
+  allowWorktreeOpen?: boolean;
   providers: AgentProviderInstance[];
   status: ProviderStatus | null;
   modelsByProvider: Record<string, AgentModel[]>;
@@ -229,7 +231,9 @@ export default function AgentConversation({
         <OpenInEditorButton
           editor={openInEditor}
           editors={editors}
-          targetPath={thread.worktreePath ?? projectPath}
+          targetPath={
+            allowWorktreeOpen ? thread.worktreePath ?? projectPath : projectPath
+          }
           onOpen={onOpenInEditor}
           onChange={onOpenInEditorChange}
         />

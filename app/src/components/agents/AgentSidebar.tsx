@@ -45,6 +45,7 @@ export default function AgentSidebar({
   onHide,
   showHide = true,
   openInEditor = "arc",
+  allowWorktreeOpen = true,
   onClose,
 }: {
   projects: AgentProject[];
@@ -67,6 +68,7 @@ export default function AgentSidebar({
   onHide?: () => void;
   showHide?: boolean;
   openInEditor?: OpenInEditor;
+  allowWorktreeOpen?: boolean;
   onClose?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -364,7 +366,7 @@ export default function AgentSidebar({
               <Archive size={15} />
               {thread.archivedAt ? "Unarchive" : "Archive"}
             </button>
-            {thread.worktreePath ? (
+            {thread.worktreePath && allowWorktreeOpen ? (
               <button
                 type="button"
                 role="menuitem"

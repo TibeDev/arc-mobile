@@ -403,6 +403,7 @@ export default function RemoteApp({
             openInEditor={openInEditor}
             onOpenInEditorChange={setOpenInEditor}
             allowOpenInEditor={false}
+            allowWorktreeOpen={false}
             showSidebarToggle={false}
             stopProviderOnUnmount={false}
             addProjectMode="path"
