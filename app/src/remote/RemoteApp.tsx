@@ -10,6 +10,7 @@ import { closeTransport, listen, setTransport } from "../lib/transport";
 import { createWebSocketTransport } from "./transport";
 import type { Bootstrap } from "./session";
 import { activeBase, apiUrl, authHeaders } from "../connection";
+import { onPushOpened, registerPushNotifications } from "../lib/push";
 import FileBrowser from "./files/FileBrowser";
 
 export default function RemoteApp({
@@ -131,6 +132,29 @@ export default function RemoteApp({
     });
     return () => dispose?.();
   }, [session]);
+
+  useEffect(() => {
+    if (connection !== "open") return;
+    void registerPushNotifications((message) => {
+      void showArcDialog({
+        title: "Push notifications",
+        message,
+        buttons: [{ label: "OK", value: "ok", primary: true }],
+      });
+    });
+  }, [connection]);
+
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    void onPushOpened((threadId) => {
+      setTab("agents");
+      setSidebarHidden(true);
+      if (threadId) void store.openThread(threadId);
+    }).then((next) => {
+      dispose = next;
+    });
+    return () => dispose?.();
+  }, []);
 
   const enabledProviderIds = useMemo(() => {
     const providers = state.providers.length
