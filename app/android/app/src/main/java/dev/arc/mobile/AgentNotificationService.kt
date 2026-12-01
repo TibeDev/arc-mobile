@@ -406,12 +406,9 @@ class AgentNotificationService : Service() {
 
     private fun webSocketUrl(route: String): String? {
         val http = httpBase(route) ?: return null
-        return http.newBuilder()
-            .scheme(if (http.isHttps) "wss" else "ws")
-            .encodedPath("/api/ws")
-            .query(null)
-            .build()
-            .toString()
+        val defaultPort = if (http.isHttps) 443 else 80
+        val port = if (http.port == defaultPort) "" else ":${http.port}"
+        return "${if (http.isHttps) "wss" else "ws"}://${http.host}$port/api/ws"
     }
 
     private fun originOf(route: String): String? {
