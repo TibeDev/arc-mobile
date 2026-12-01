@@ -148,7 +148,6 @@ function upsertItem(item: AgentItem) {
     setState({ subagentDetail: { ...state.subagentDetail, items } });
     return;
   }
-  if (state.activeSubagentId) return;
   if (item.kind === "user") {
     setState({
       threads: state.threads.map((thread) =>

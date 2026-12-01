@@ -11,7 +11,14 @@ export default function AddProjectDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open title="Add project" size="sm" className="agents-add-project-dialog" onClose={onClose}>
+    <Dialog
+      open
+      title="Add project"
+      size="sm"
+      className="agents-add-project-dialog"
+      closeButton
+      onClose={onClose}
+    >
       <div className="agents-add-project-choices">
         <Button variant="ghost" className="agents-add-project-choice" onClick={onLocal}>
           <FolderPlus size={20} />

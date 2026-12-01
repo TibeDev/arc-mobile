@@ -43,9 +43,10 @@ export default function GithubCloneDialog({
     setBusy(true);
     setError("");
     try {
-      const path = await agentsApi.githubCloneRepo(repo.nameWithOwner);
-      const project = await store.addProject(path);
-      if (project) await ensureProjectTrusted(project);
+      const project = await agentsApi.githubCloneProject(repo.nameWithOwner);
+      await store.refreshProjects();
+      await store.selectProject(project.id);
+      await ensureProjectTrusted(project);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));

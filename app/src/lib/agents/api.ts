@@ -110,6 +110,8 @@ export const agentsApi = {
   githubListRepos: () => invoke<GithubRepo[]>("github_list_repos"),
   githubCloneRepo: (slug: string, parent?: string | null) =>
     invoke<string>("github_clone_repo", { slug, parent: parent ?? null }),
+  githubCloneProject: (slug: string) =>
+    invoke<AgentProject>("github_clone_repo", { slug }),
   openProjectInEditor: (path: string, editor: OpenInEditor) =>
     invoke<void>("open_project_in_editor", { path, editor }),
 };

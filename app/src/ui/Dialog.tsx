@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
+import { registerBackHandler } from "../lib/back";
 import IconButton from "./IconButton";
 import "./Dialog.css";
 
@@ -62,6 +63,14 @@ export default function Dialog({
       if (dialog?.open) dialog.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    return registerBackHandler(() => {
+      onClose();
+      return true;
+    });
+  }, [open, onClose]);
 
   return (
     <dialog

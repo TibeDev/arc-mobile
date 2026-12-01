@@ -1,6 +1,7 @@
 import { Button } from "../../ui";
 import { useEffect, useRef } from "react";
 import { ShieldAlert } from "lucide-react";
+import { showArcDialog } from "../../lib/dialog";
 import type { AgentApproval } from "../../lib/agents/types";
 
 export default function AgentApprovalCard({
@@ -15,6 +16,18 @@ export default function AgentApprovalCard({
   useEffect(() => {
     if (!resolved) actionsRef.current?.querySelector("button")?.focus();
   }, [resolved]);
+  const confirmAlways = async () => {
+    const choice = await showArcDialog({
+      title: "Allow this every time?",
+      message:
+        "The agent will run this kind of action without asking again for this chat.",
+      buttons: [
+        { label: "Cancel", value: "cancel" },
+        { label: "Allow always", value: "always", primary: true, danger: true },
+      ],
+    });
+    if (choice === "always") onRespond("always");
+  };
   return (
     <article className="agents-card agents-approval" aria-label="Approval request">
       <header>
@@ -66,7 +79,7 @@ export default function AgentApprovalCard({
           </Button>
           <Button
             variant="secondary"
-            onClick={() => onRespond("always")}
+            onClick={() => void confirmAlways()}
           >
             Allow always
           </Button>

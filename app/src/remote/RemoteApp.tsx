@@ -86,6 +86,10 @@ export default function RemoteApp({
 
   useEffect(() => {
     return registerBackHandler(() => {
+      if (state.activeSubagentId) {
+        store.closeSubagent();
+        return true;
+      }
       if (tab === "settings") {
         setTab("agents");
         return true;
@@ -96,7 +100,7 @@ export default function RemoteApp({
       }
       return false;
     });
-  }, [tab, sidebarHidden]);
+  }, [tab, sidebarHidden, state.activeSubagentId]);
 
   useEffect(() => {
     if (connection !== "closed") return;

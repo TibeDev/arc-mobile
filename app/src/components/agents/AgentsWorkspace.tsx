@@ -279,7 +279,10 @@ export default function AgentsWorkspace({
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
             activeSubagentId={state.activeSubagentId}
-            onOpenSubagent={(subagentId) => void store.openSubagent(subagentId)}
+            onOpenSubagent={(subagentId) => {
+              void store.openSubagent(subagentId);
+              closeNarrowSidebar();
+            }}
             onAddProject={openAddProjectDialog}
             onSelectProject={(projectId) => {
               void store.selectProject(projectId);
