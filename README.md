@@ -53,6 +53,10 @@ npx cap open ios
 
 Run from Xcode. Check `app/capacitor.config.ts` before changing the app ID or display name.
 
+## Agent notifications
+
+Android can alert when a chat finishes on the paired Arc host. Enable "Agent notifications" in Settings. The app runs an Android foreground service that holds a WebSocket to the Arc remote server, so no Firebase account, relay, or extra app is required. Android shows a permanent low-priority notification while the connection is active, and the host must stay reachable over the same Wi-Fi or Tailscale. Granting the battery-optimization exemption helps Android keep the connection alive. One host is monitored at a time. iOS closed-app notifications are not supported.
+
 ## Releases
 
 `.github/workflows/release.yml` builds Android and iOS and publishes a GitHub release.
