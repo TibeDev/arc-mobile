@@ -126,6 +126,7 @@ jobs:
         run: |
           [ -d ios ] || npx cap add ios
           npx cap sync ios
+          npm run ios:push
       - name: Configure Info.plist
         working-directory: app
         run: |

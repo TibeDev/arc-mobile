@@ -15,6 +15,10 @@ const config: CapacitorConfig = {
     SystemBars: {
       style: "DARK",
     },
+    PushNotifications: {
+      // The app UI already shows agent state while it is open.
+      presentationOptions: [],
+    },
   },
 };
 

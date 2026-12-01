@@ -10,6 +10,7 @@ import { createWebSocketTransport } from "./transport";
 import type { Bootstrap } from "./session";
 import { activeBase, apiUrl, authHeaders } from "../connection";
 import FileBrowser from "./files/FileBrowser";
+import { clearThreadNotifications, startNotifications } from "../lib/notifications";
 
 export default function RemoteApp({
   initialSession,
@@ -116,6 +117,34 @@ export default function RemoteApp({
     });
     return () => dispose?.();
   }, [session]);
+
+  useEffect(() => {
+    let dispose: (() => void) | undefined;
+    let cancelled = false;
+    void startNotifications((threadId) => {
+      setTab("agents");
+      setSidebarHidden(true);
+      void (async () => {
+        await store.ensureLoaded();
+        const thread = store
+          .getSnapshot()
+          .threads.find((entry) => entry.id === threadId);
+        if (thread) await store.openThreadForProject(thread.projectId, threadId);
+        else await store.openThread(threadId);
+      })();
+    }).then((next) => {
+      if (cancelled) next();
+      else dispose = next;
+    });
+    return () => {
+      cancelled = true;
+      dispose?.();
+    };
+  }, [session]);
+
+  useEffect(() => {
+    if (state.activeThreadId) void clearThreadNotifications(state.activeThreadId);
+  }, [state.activeThreadId]);
 
   const enabledProviderIds = useMemo(() => {
     const providers = state.providers.length
