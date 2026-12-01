@@ -366,16 +366,6 @@ export default function RemoteApp({
           ? activeProject?.name || "Chat"
           : "Chat";
 
-  const notificationStatusText = !agentNotificationsSupported()
-    ? "Available in the Android app."
-    : !notificationEnabled
-      ? "Off"
-      : notificationStatus?.lastError
-        ? `${notificationStatus.lastError}. Open Arc to reconnect.`
-        : notificationStatus?.connected
-          ? "Connected"
-          : "Waiting for Arc";
-
   const showAgents = () => {
     setTab("agents");
     setSidebarHidden(true);
@@ -598,12 +588,6 @@ export default function RemoteApp({
                           : "Off"}
                     </span>
                   </button>
-                  <p className="remote-note">{notificationStatusText}</p>
-                  <p className="remote-note">
-                    Keeps a background connection to Arc on your computer.
-                    Android shows a permanent notification. Requires Arc to be
-                    running and reachable (same Wi-Fi or Tailscale).
-                  </p>
                   {notificationEnabled && notificationStatus?.batteryOptimized ? (
                     <button
                       type="button"
