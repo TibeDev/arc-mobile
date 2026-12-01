@@ -44,20 +44,30 @@ object AgentNotificationStore {
     @Volatile
     private var prefs: SharedPreferences? = null
 
+    private fun create(context: Context): SharedPreferences {
+        val key = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        return EncryptedSharedPreferences.create(
+            context,
+            FILE,
+            key,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
     private fun get(context: Context): SharedPreferences {
         prefs?.let { return it }
         synchronized(this) {
             prefs?.let { return it }
-            val key = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            val created = EncryptedSharedPreferences.create(
-                context,
-                FILE,
-                key,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-            )
+            val created = try {
+                create(context)
+            } catch (_: Exception) {
+                // The Keystore key can be lost after a restore or lock-screen change.
+                context.deleteSharedPreferences(FILE)
+                create(context)
+            }
             prefs = created
             return created
         }
@@ -79,33 +89,37 @@ object AgentNotificationStore {
     }
 
     fun clear(context: Context) {
-        get(context).edit()
-            .remove(KEY_ENVIRONMENT_ID)
-            .remove(KEY_LABEL)
-            .remove(KEY_ROUTES)
-            .remove(KEY_CREDENTIAL)
-            .apply()
+        runCatching {
+            get(context).edit()
+                .remove(KEY_ENVIRONMENT_ID)
+                .remove(KEY_LABEL)
+                .remove(KEY_ROUTES)
+                .remove(KEY_CREDENTIAL)
+                .apply()
+        }
     }
 
     fun setEnabled(context: Context, enabled: Boolean) {
-        get(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
+        runCatching { get(context).edit().putBoolean(KEY_ENABLED, enabled).apply() }
     }
 
-    fun isEnabled(context: Context): Boolean = get(context).getBoolean(KEY_ENABLED, false)
+    fun isEnabled(context: Context): Boolean =
+        runCatching { get(context).getBoolean(KEY_ENABLED, false) }.getOrDefault(false)
 
-    fun environmentId(context: Context): String? = get(context).getString(KEY_ENVIRONMENT_ID, null)
+    fun environmentId(context: Context): String? =
+        runCatching { get(context).getString(KEY_ENVIRONMENT_ID, null) }.getOrNull()
 
-    fun environmentLabel(context: Context): String = get(context).getString(KEY_LABEL, "Arc") ?: "Arc"
+    fun environmentLabel(context: Context): String =
+        runCatching { get(context).getString(KEY_LABEL, "Arc") }.getOrNull() ?: "Arc"
 
-    fun credential(context: Context): String = get(context).getString(KEY_CREDENTIAL, "") ?: ""
+    fun credential(context: Context): String =
+        runCatching { get(context).getString(KEY_CREDENTIAL, "") }.getOrNull() ?: ""
 
-    fun routes(context: Context): List<String> {
+    fun routes(context: Context): List<String> = runCatching {
         val raw = get(context).getString(KEY_ROUTES, "[]") ?: "[]"
-        return runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { array.optString(it).ifEmpty { null } }
-        }.getOrDefault(emptyList())
-    }
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { array.optString(it).ifEmpty { null } }
+    }.getOrDefault(emptyList())
 }
 
 class AgentNotificationService : Service() {
@@ -145,7 +159,14 @@ class AgentNotificationService : Service() {
             else -> {
                 startForegroundNow()
                 loadOptions()
-                if (credential.isNotEmpty() && routes.isNotEmpty()) connect()
+                if (!AgentNotificationStore.isEnabled(this) ||
+                    credential.isEmpty() ||
+                    routes.isEmpty()
+                ) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                connect()
             }
         }
         return START_STICKY
@@ -245,14 +266,19 @@ class AgentNotificationService : Service() {
     private fun tryConnect() {
         if (!running || unauthorized) return
         val route = routes.getOrNull(routeIndex) ?: return
-        val url = webSocketUrl(route, credential)
-        if (url == null) {
+        val url = webSocketUrl(route)
+        val origin = originOf(route)
+        if (url == null || origin == null) {
             handleRouteFailure(null)
             return
         }
         generation++
         val requestGeneration = generation
-        val request = Request.Builder().url(url).build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Origin", origin)
+            .header("Authorization", "Bearer $credential")
+            .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 handler.post {
@@ -327,7 +353,7 @@ class AgentNotificationService : Service() {
     }
 
     private fun handleEvent(text: String) {
-        val event = RunEventFilter.shouldNotify(text, appForeground, seen) ?: return
+        val event = RunEventFilter.shouldNotify(text, appForeground, activeThreadId, seen) ?: return
         postAgentNotification(event)
     }
 
@@ -378,30 +404,31 @@ class AgentNotificationService : Service() {
         runCatching { manager.registerDefaultNetworkCallback(callback) }
     }
 
-    private fun webSocketUrl(route: String, session: String): String? {
-        val base = when {
-            route.startsWith("ws://") -> "http://${route.removePrefix("ws://")}"
-            route.startsWith("wss://") -> "https://${route.removePrefix("wss://")}"
-            else -> route
-        }.trimEnd('/')
-        val http = base.toHttpUrlOrNull() ?: return null
+    private fun webSocketUrl(route: String): String? {
+        val http = httpBase(route) ?: return null
         return http.newBuilder()
             .scheme(if (http.isHttps) "wss" else "ws")
             .encodedPath("/api/ws")
             .query(null)
-            .addQueryParameter("session", session)
             .build()
             .toString()
     }
 
-    private fun hostOf(route: String): String {
-        val base = when {
-            route.startsWith("ws://") -> "http://${route.removePrefix("ws://")}"
-            route.startsWith("wss://") -> "https://${route.removePrefix("wss://")}"
-            else -> route
-        }
-        return base.toHttpUrlOrNull()?.host ?: environmentLabel
+    private fun originOf(route: String): String? {
+        val http = httpBase(route) ?: return null
+        val defaultPort = if (http.isHttps) 443 else 80
+        val port = if (http.port == defaultPort) "" else ":${http.port}"
+        return "${http.scheme}://${http.host}$port"
     }
+
+    private fun httpBase(route: String) = when {
+        route.startsWith("ws://") -> "http://${route.removePrefix("ws://")}"
+        route.startsWith("wss://") -> "https://${route.removePrefix("wss://")}"
+        else -> route
+    }.trimEnd('/').toHttpUrlOrNull()
+
+    private fun hostOf(route: String): String =
+        httpBase(route)?.host ?: environmentLabel
 
     companion object {
         const val ACTION_STOP = "dev.arc.mobile.action.STOP_AGENT_NOTIFICATIONS"
@@ -412,6 +439,9 @@ class AgentNotificationService : Service() {
 
         @Volatile
         var appForeground = false
+
+        @Volatile
+        var activeThreadId: String? = null
 
         @Volatile
         var connected = false

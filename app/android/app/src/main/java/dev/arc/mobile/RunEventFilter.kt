@@ -14,6 +14,7 @@ object RunEventFilter {
     fun shouldNotify(
         eventJson: String,
         appForeground: Boolean,
+        activeThreadId: String?,
         seen: MutableSet<String>,
     ): TerminalEvent? {
         val envelope = runCatching { JSONObject(eventJson) }.getOrNull() ?: return null
@@ -25,7 +26,7 @@ object RunEventFilter {
         val runId = payload.optString("id")
         val threadId = payload.optString("threadId")
         if (runId.isEmpty() || threadId.isEmpty()) return null
-        if (appForeground) return null
+        if (appForeground && threadId == activeThreadId) return null
         val key = "$runId:$status"
         if (!seen.add(key)) return null
         while (seen.size > MAX_SEEN) {

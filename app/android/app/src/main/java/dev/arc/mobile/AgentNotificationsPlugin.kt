@@ -93,6 +93,7 @@ class AgentNotificationsPlugin : Plugin() {
     @PluginMethod
     fun setForeground(call: PluginCall) {
         AgentNotificationService.appForeground = call.getBoolean("foreground", false) ?: false
+        AgentNotificationService.activeThreadId = call.getString("activeThreadId")
         call.resolve()
     }
 

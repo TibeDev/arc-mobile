@@ -20,12 +20,12 @@ class RunEventFilterTest {
 
     @Test
     fun notifiesOnCompletedAndFailed() {
-        val completed = RunEventFilter.shouldNotify(event("completed"), false, linkedSetOf())
+        val completed = RunEventFilter.shouldNotify(event("completed"), false, null, linkedSetOf())
         assertNotNull(completed)
         assertEquals("run-1:completed", completed?.key)
         assertEquals("thread-1", completed?.threadId)
 
-        val failed = RunEventFilter.shouldNotify(event("failed"), false, linkedSetOf())
+        val failed = RunEventFilter.shouldNotify(event("failed"), false, null, linkedSetOf())
         assertNotNull(failed)
         assertEquals("run-1:failed", failed?.key)
     }
@@ -33,14 +33,15 @@ class RunEventFilterTest {
     @Test
     fun ignoresNonTerminalAndOtherEvents() {
         val seen = linkedSetOf<String>()
-        assertNull(RunEventFilter.shouldNotify(event("stopped"), false, seen))
-        assertNull(RunEventFilter.shouldNotify(event("running"), false, seen))
-        assertNull(RunEventFilter.shouldNotify(event("starting"), false, seen))
-        assertNull(RunEventFilter.shouldNotify(event("waiting"), false, seen))
+        assertNull(RunEventFilter.shouldNotify(event("stopped"), false, null, seen))
+        assertNull(RunEventFilter.shouldNotify(event("running"), false, null, seen))
+        assertNull(RunEventFilter.shouldNotify(event("starting"), false, null, seen))
+        assertNull(RunEventFilter.shouldNotify(event("waiting"), false, null, seen))
         assertNull(
             RunEventFilter.shouldNotify(
                 event("completed", name = "agent://subagent-updated"),
                 false,
+                null,
                 seen,
             ),
         )
@@ -48,23 +49,39 @@ class RunEventFilterTest {
             RunEventFilter.shouldNotify(
                 event("completed", subagentId = "sub-1"),
                 false,
+                null,
                 seen,
             ),
         )
-        assertNull(RunEventFilter.shouldNotify("not json", false, seen))
+        assertNull(RunEventFilter.shouldNotify("not json", false, null, seen))
         assertTrue(seen.isEmpty())
     }
 
     @Test
     fun suppressesWhileForeground() {
-        assertNull(RunEventFilter.shouldNotify(event("completed"), true, linkedSetOf()))
+        assertNull(
+            RunEventFilter.shouldNotify(
+                event("completed"),
+                true,
+                "thread-1",
+                linkedSetOf(),
+            ),
+        )
+        assertNotNull(
+            RunEventFilter.shouldNotify(
+                event("completed", threadId = "thread-2"),
+                true,
+                "thread-1",
+                linkedSetOf(),
+            ),
+        )
     }
 
     @Test
     fun deduplicatesTerminalEvents() {
         val seen = linkedSetOf<String>()
-        assertNotNull(RunEventFilter.shouldNotify(event("completed"), false, seen))
-        assertNull(RunEventFilter.shouldNotify(event("completed"), false, seen))
+        assertNotNull(RunEventFilter.shouldNotify(event("completed"), false, null, seen))
+        assertNull(RunEventFilter.shouldNotify(event("completed"), false, null, seen))
     }
 
     @Test
@@ -74,6 +91,7 @@ class RunEventFilterTest {
             RunEventFilter.shouldNotify(
                 event("completed", id = "run-$index"),
                 false,
+                null,
                 seen,
             )
         }

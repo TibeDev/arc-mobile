@@ -21,7 +21,10 @@ type NativeAgentNotifications = {
   start(options: AgentNotificationStart): Promise<void>;
   stop(): Promise<void>;
   status(): Promise<AgentNotificationStatus>;
-  setForeground(options: { foreground: boolean }): Promise<void>;
+  setForeground(options: {
+    foreground: boolean;
+    activeThreadId?: string | null;
+  }): Promise<void>;
   requestNotifications(): Promise<{ granted: boolean }>;
   openBatterySettings(): Promise<void>;
   consumeLaunchThread(): Promise<{ threadId: string | null }>;
@@ -44,7 +47,10 @@ export const AgentNotifications = {
   start: (options: AgentNotificationStart) => Native.start(options),
   stop: () => Native.stop(),
   status: () => Native.status(),
-  setForeground: (foreground: boolean) => Native.setForeground({ foreground }),
+  setForeground: (options: {
+    foreground: boolean;
+    activeThreadId?: string | null;
+  }) => Native.setForeground(options),
   requestNotifications: () => Native.requestNotifications(),
   openBatterySettings: () => Native.openBatterySettings(),
   async consumeLaunchThread(): Promise<string | null> {

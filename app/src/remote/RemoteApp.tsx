@@ -50,6 +50,7 @@ export default function RemoteApp({
     useState<AgentNotificationStatus | null>(null);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const [appActive, setAppActive] = useState(true);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const renameCancelRef = useRef(false);
@@ -251,7 +252,6 @@ export default function RemoteApp({
     let disposed = false;
     const handles: { remove: () => Promise<void> }[] = [];
     void (async () => {
-      await AgentNotifications.setForeground(true);
       const status = await AgentNotifications.status();
       if (disposed) return;
       setNotificationStatus(status);
@@ -316,7 +316,7 @@ export default function RemoteApp({
       ),
     ).then((handle) => handles.push(handle));
     void CapacitorApp.addListener("appStateChange", ({ isActive }) => {
-      void AgentNotifications.setForeground(isActive);
+      setAppActive(isActive);
       if (isActive) {
         void AgentNotifications.consumeLaunchThread().then((threadId) =>
           openNotificationThread(threadId ?? ""),
@@ -328,6 +328,15 @@ export default function RemoteApp({
       for (const handle of handles) void handle.remove();
     };
   }, [session.environmentId]);
+
+  useEffect(() => {
+    if (!agentNotificationsSupported()) return;
+    void AgentNotifications.setForeground({
+      foreground: appActive,
+      activeThreadId:
+        appActive && tab === "agents" ? (state.activeThreadId ?? null) : null,
+    }).catch(() => undefined);
+  }, [appActive, tab, state.activeThreadId]);
 
   const pending =
     (state.detail?.approvals.filter((approval) => !approval.decision).length ??
