@@ -11,6 +11,8 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: true,
   },
+  // Bridge logs include plugin call data, which can contain the remote credential.
+  loggingBehavior: "none",
   plugins: {
     SystemBars: {
       style: "DARK",
