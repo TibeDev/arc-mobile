@@ -1,0 +1,76 @@
+.ui-input {
+  width: 100%;
+  height: var(--control-height-md);
+  min-width: 0;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-sm);
+  background: var(--app-input);
+  color: var(--app-text);
+  font: inherit;
+  font-size: var(--font-md);
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.ui-input::placeholder {
+  color: var(--app-muted);
+}
+
+.ui-input:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--app-border) 60%, var(--app-text));
+}
+
+.ui-input:focus-visible {
+  outline: 1px solid var(--app-focus-ring);
+  outline-offset: 0;
+  border-color: var(--app-focus-ring);
+}
+
+.ui-input[aria-invalid="true"],
+.ui-input-wrap.is-invalid .ui-input {
+  border-color: var(--app-error);
+}
+
+.ui-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.ui-input-wrap .ui-input {
+  flex: 1;
+}
+
+.ui-input-wrap .ui-input-affix:first-child + .ui-input {
+  /* Leading icon is 14px; start text just after the glyph. */
+  padding-left: calc(var(--space-md) + 14px);
+}
+
+.ui-input-wrap .ui-input:not(:last-child) {
+  padding-right: var(--space-2xl);
+}
+
+.ui-input-affix {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  color: var(--app-muted);
+  pointer-events: none;
+}
+
+.ui-input-wrap > .ui-input-affix:first-child {
+  left: var(--space-md);
+}
+
+.ui-input-wrap > .ui-input-affix:last-child {
+  right: var(--space-md);
+}

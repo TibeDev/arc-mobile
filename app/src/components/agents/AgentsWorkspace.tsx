@@ -5,11 +5,13 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { MessagesSquare, Plus, X } from "lucide-react";
+import { agentsApi } from "../../lib/agents/api";
 import { store } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
+import type { OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
-import "../../styles/controls.css";
+import { Button, IconButton } from "../../ui";
 import AddProjectDialog from "./AddProjectDialog";
 import AgentConversation from "./AgentConversation";
 import AgentSidebar from "./AgentSidebar";
@@ -23,6 +25,8 @@ export default function AgentsWorkspace({
   editorWorkspace,
   editorDirtyPaths,
   confirmDirtyFiles,
+  onOpenProjectInEditor,
+  onRevealProject,
   onSaveAllDirty,
   enabledProviderIds,
   sidebarWidth,
@@ -30,12 +34,18 @@ export default function AgentsWorkspace({
   onSidebarWidthChange,
   onSidebarHiddenChange,
   stopProviderOnUnmount = true,
+  allowOpenInEditor = true,
+  allowWorktreeOpen = true,
   addProjectMode = "pick",
+  openInEditor = "arc",
+  onOpenInEditorChange = () => undefined,
   showSidebarToggle = true,
 }: {
   editorWorkspace: string;
   editorDirtyPaths: string[];
   confirmDirtyFiles: boolean;
+  onOpenProjectInEditor: (path: string) => void;
+  onRevealProject?: (path: string) => void;
   onSaveAllDirty: () => Promise<boolean>;
   enabledProviderIds: string[];
   sidebarWidth: number;
@@ -43,15 +53,20 @@ export default function AgentsWorkspace({
   onSidebarWidthChange: (width: number) => void;
   onSidebarHiddenChange: (hidden: boolean) => void;
   stopProviderOnUnmount?: boolean;
+  allowOpenInEditor?: boolean;
+  allowWorktreeOpen?: boolean;
   addProjectMode?: "pick" | "path";
+  openInEditor?: OpenInEditor;
+  onOpenInEditorChange?: (editor: OpenInEditor) => void;
   showSidebarToggle?: boolean;
 }) {
   const state = useAgentsStore();
   const pageRef = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
+  const [narrowSidebarOpen, setNarrowSidebarOpen] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
   const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
+  const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
   const drag = useRef({
     startX: 0,
     startWidth: 0,
@@ -60,7 +75,20 @@ export default function AgentsWorkspace({
   });
   const currentSidebarWidth = dragWidth ?? sidebarWidth;
   const collapsedDuringDrag = dragWidth === 0;
-  const sidebarOpen = !sidebarHidden;
+  const sidebarOpen = showSidebarToggle
+    ? narrow
+      ? narrowSidebarOpen
+      : !sidebarHidden
+    : !sidebarHidden;
+  const hideSidebar = () => {
+    if (narrow && showSidebarToggle) setNarrowSidebarOpen(false);
+    else onSidebarHiddenChange(true);
+  };
+  const closeNarrowSidebar = () => {
+    if (!narrow) return;
+    if (showSidebarToggle) setNarrowSidebarOpen(false);
+    else onSidebarHiddenChange(true);
+  };
   const beginResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const startX = event.clientX;
@@ -115,6 +143,7 @@ export default function AgentsWorkspace({
       if (next === wasNarrow) return;
       wasNarrow = next;
       setNarrow(next);
+      if (next) setNarrowSidebarOpen(false);
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -139,8 +168,6 @@ export default function AgentsWorkspace({
   const activeThread = state.threads.find(
     (thread) => thread.id === state.activeThreadId,
   );
-  const activeProviderId =
-    activeThread?.providerInstanceId || defaultProviderId;
   const conversationProviderId = state.detail?.thread.providerInstanceId;
   const baseProviders = enabledProviders.length
     ? enabledProviders
@@ -155,20 +182,6 @@ export default function AgentsWorkspace({
           ),
         ]
       : baseProviders;
-
-  useEffect(() => {
-    if (!state.loaded || !activeProviderId) return;
-    if (state.status?.running && state.status.instanceId === activeProviderId) {
-      void store.ensureModels(activeProviderId);
-      return;
-    }
-    void store.startProvider(activeProviderId);
-  }, [
-    state.loaded,
-    activeProviderId,
-    state.status?.instanceId,
-    state.status?.running,
-  ]);
 
   const openAddProjectDialog = () => {
     setCloneDialogOpen(false);
@@ -196,6 +209,18 @@ export default function AgentsWorkspace({
     window.setTimeout(() => setCloneDialogOpen(true), 0);
   };
 
+  const openInEditorPath = async (path: string, editor: OpenInEditor) => {
+    if (editor === "arc") {
+      onOpenProjectInEditor(path);
+      return;
+    }
+    try {
+      await agentsApi.openProjectInEditor(path, editor);
+    } catch (cause) {
+      store.setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const createThreadFor = async (projectId: string) => {
     const project = state.projects.find((entry) => entry.id === projectId);
     if (project && !(await ensureProjectTrusted(project))) return;
@@ -218,7 +243,7 @@ export default function AgentsWorkspace({
     } else {
       await store.createThreadFor(projectId, defaultProviderId);
     }
-    if (narrow) onSidebarHiddenChange(true);
+    if (narrow) closeNarrowSidebar();
   };
 
   return (
@@ -226,14 +251,12 @@ export default function AgentsWorkspace({
       {state.error ? (
         <div className="agents-error" role="alert">
           <span>{state.error}</span>
-          <button
-            type="button"
-            className="agents-icon-button"
-            aria-label="Dismiss error"
+          <IconButton
+            label="Dismiss error"
             onClick={() => store.clearError()}
           >
-            <X size={16} />
-          </button>
+            <X size={14} />
+          </IconButton>
         </div>
       ) : null}
 
@@ -245,7 +268,7 @@ export default function AgentsWorkspace({
           <div
             className="agents-scrim"
             aria-hidden="true"
-            onClick={() => onSidebarHiddenChange(true)}
+            onClick={hideSidebar}
           />
         ) : null}
         {sidebarOpen && !collapsedDuringDrag ? (
@@ -255,17 +278,27 @@ export default function AgentsWorkspace({
             providers={state.providers}
             activeProjectId={state.activeProjectId}
             activeThreadId={state.activeThreadId}
+            activeSubagentId={state.activeSubagentId}
+            onOpenSubagent={(subagentId) => {
+              void store.openSubagent(subagentId);
+              closeNarrowSidebar();
+            }}
             onAddProject={openAddProjectDialog}
             onSelectProject={(projectId) => {
               void store.selectProject(projectId);
-              if (narrow) onSidebarHiddenChange(true);
+              closeNarrowSidebar();
             }}
             onRemoveProject={(projectId) => void store.removeProject(projectId)}
+            onOpenProjectInEditor={(path, editor) =>
+              void openInEditorPath(path, editor)
+            }
+            onRevealProject={onRevealProject}
+            allowWorktreeOpen={allowWorktreeOpen}
             onNewThread={(projectId) => void createThreadFor(projectId)}
-            showHide={false}
+            openInEditor={openInEditor}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
-              if (narrow) onSidebarHiddenChange(true);
+              closeNarrowSidebar();
             }}
             onDeleteThread={(threadId) => void store.deleteThread(threadId)}
             onRenameThread={(threadId, title) =>
@@ -274,6 +307,7 @@ export default function AgentsWorkspace({
             onArchiveThread={(threadId, archived) =>
               void store.archiveThread(threadId, archived)
             }
+            showHide={false}
           />
         ) : null}
         {!narrow && (
@@ -294,32 +328,41 @@ export default function AgentsWorkspace({
           <AgentConversation
             key={state.detail.thread.id}
             detail={state.detail}
+            subagentDetail={state.subagentDetail}
+            onCloseSubagent={() => store.closeSubagent()}
             project={activeProject}
             projectName={activeProject.name}
             projectPath={activeProject.path}
             sidebarOpen={sidebarOpen}
             onToggleSidebar={
               showSidebarToggle
-                ? () => onSidebarHiddenChange(sidebarOpen)
+                ? () => {
+                    if (narrow) {
+                      setNarrowSidebarOpen(sidebarOpen ? false : true);
+                    } else {
+                      onSidebarHiddenChange(sidebarOpen);
+                    }
+                  }
                 : undefined
+            }
+            openInEditor={openInEditor}
+            onOpenInEditorChange={onOpenInEditorChange}
+            onOpenInEditor={(editor, path) => void openInEditorPath(path, editor)}
+            allowWorktreeOpen={allowWorktreeOpen}
+            editors={
+              allowOpenInEditor
+                ? ["arc", "vscode", "cursor", "zed"]
+                : ["vscode", "cursor", "zed"]
             }
             providers={conversationProviders}
             status={state.status}
-            models={
-              state.modelsByProvider[state.detail.thread.providerInstanceId] ?? []
-            }
+            modelsByProvider={state.modelsByProvider}
             commands={state.commands}
             skills={state.skills}
             editorWorkspace={editorWorkspace}
             dirtyPaths={editorDirtyPaths}
             confirmDirtyFiles={confirmDirtyFiles}
             onSaveAllDirty={onSaveAllDirty}
-            onProviderChange={(providerId) =>
-              void store.setThreadProvider(
-                state.detail!.thread.id,
-                providerId,
-              )
-            }
           />
         ) : !enabledProviders.length ? (
           <section className="agents-empty-conversation">
@@ -335,14 +378,13 @@ export default function AgentsWorkspace({
               Chats are stored by Arc in app data. Skills and MCP configuration
               stay provider-native. Arc does not sandbox the agent.
             </p>
-            <button
-              type="button"
-              className="action-button"
+            <Button
+              variant="primary"
               onClick={openAddProjectDialog}
             >
               <Plus size={16} />
               Add a project
-            </button>
+            </Button>
           </section>
         ) : null}
       </div>

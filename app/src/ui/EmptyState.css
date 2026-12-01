@@ -1,0 +1,42 @@
+.ui-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: var(--space-3xl) var(--space-xl);
+  color: var(--app-muted);
+  text-align: center;
+}
+
+.ui-empty-state--compact {
+  gap: var(--space-xs);
+  padding: var(--space-lg) var(--space-md);
+}
+
+.ui-empty-state-icon {
+  display: grid;
+  place-items: center;
+  color: var(--app-muted);
+}
+
+.ui-empty-state-title {
+  color: var(--app-secondary);
+  font-size: var(--font-lg);
+  font-weight: 500;
+}
+
+.ui-empty-state-description {
+  max-width: 52ch;
+  font-size: var(--font-md);
+  line-height: var(--leading-normal);
+}
+
+.ui-empty-state-action {
+  margin-top: var(--space-xs);
+}
+
+.ui-empty-state--error .ui-empty-state-icon,
+.ui-empty-state--error .ui-empty-state-title {
+  color: var(--app-error);
+}

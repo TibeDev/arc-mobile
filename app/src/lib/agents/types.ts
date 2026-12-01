@@ -25,6 +25,11 @@ export type AgentUiStatus = "idle" | "working" | "needs-input" | "done" | "error
 
 export type AgentPermissionMode = "supervised" | "smart" | "yolo";
 
+export type AgentContextUsage = {
+  used: number;
+  size?: number;
+};
+
 export type AgentThread = {
   id: string;
   projectId: string;
@@ -34,11 +39,13 @@ export type AgentThread = {
   permissionMode: AgentPermissionMode;
   nativeSessionId?: string;
   worktreePath?: string;
+  handoffPending: boolean;
   uiStatus: AgentUiStatus;
   createdAt: string;
   updatedAt: string;
   lastVisitedAt?: string;
   archivedAt?: string;
+  contextUsage?: AgentContextUsage;
 };
 
 export type AgentThreadSummary = Pick<
@@ -53,7 +60,26 @@ export type AgentThreadSummary = Pick<
   | "updatedAt"
   | "archivedAt"
   | "lastVisitedAt"
-> & { hasMessages: boolean };
+> & { hasMessages: boolean; subagents: AgentSubagentSummary[] };
+
+export type AgentSubagent = {
+  id: string;
+  threadId: string;
+  parentSubagentId?: string;
+  title: string;
+  agent?: string;
+  status: "starting" | "running" | "waiting" | "idle" | "completed" | "failed" | "unknown";
+  lastActivity?: string;
+  startedAt: string;
+  updatedAt: string;
+};
+
+export type AgentSubagentSummary = Omit<AgentSubagent, "startedAt">;
+
+export type AgentSubagentDetail = {
+  subagent: AgentSubagent;
+  items: AgentItem[];
+};
 
 export type OpenInEditor = "arc" | "vscode" | "cursor" | "zed";
 
@@ -90,6 +116,7 @@ export type AgentItem = {
   output?: unknown;
   status?: "running" | "success" | "failed";
   message?: string;
+  subagentId?: string;
   createdAt: string;
 };
 
@@ -103,6 +130,9 @@ export type AgentApproval = {
   action?: string;
   resources?: string[];
   decision?: "once" | "always" | "reject" | "expired";
+  subagentId?: string;
+  providerSessionId?: string;
+  sourceTitle?: string;
   createdAt: string;
   resolvedAt?: string;
 };
@@ -110,7 +140,15 @@ export type AgentApproval = {
 export type AgentQuestionOption = {
   label: string;
   description?: string;
+  value?: string;
 };
+
+export type AgentQuestionKind =
+  | "text"
+  | "number"
+  | "boolean"
+  | "select"
+  | "multiselect";
 
 export type AgentQuestionPrompt = {
   id: string;
@@ -118,6 +156,13 @@ export type AgentQuestionPrompt = {
   question: string;
   options?: AgentQuestionOption[];
   multiple?: boolean;
+  kind?: AgentQuestionKind;
+  required?: boolean;
+  allowCustom?: boolean;
+  secret?: boolean;
+  defaultValue?: unknown;
+  min?: number;
+  max?: number;
 };
 
 export type AgentQuestion = {
@@ -128,6 +173,9 @@ export type AgentQuestion = {
   questions: AgentQuestionPrompt[];
   answers?: unknown;
   status: "pending" | "answered" | "rejected" | "expired";
+  sourceSubagentId?: string;
+  sourceTitle?: string;
+  driver?: string;
   createdAt: string;
 };
 
@@ -137,6 +185,7 @@ export type AgentThreadDetail = {
   items: AgentItem[];
   approvals: AgentApproval[];
   questions: AgentQuestion[];
+  subagents: AgentSubagent[];
 };
 
 export type AgentModel = {
@@ -144,6 +193,7 @@ export type AgentModel = {
   modelID: string;
   name: string;
   providerName: string;
+  contextWindow?: number;
 };
 
 export type AgentOption = {

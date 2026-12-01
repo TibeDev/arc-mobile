@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "../../lib/transport";
 import { Check, GitBranch } from "lucide-react";
+import { Button } from "../../ui";
 import usePopoverMaxHeight from "./usePopoverMaxHeight";
 
 type BranchStatus = {
@@ -74,8 +75,9 @@ export default function AgentBranchPicker({ root }: { root: string }) {
 
   return (
     <div className="agents-branch-picker" ref={rootRef}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="agents-model-trigger agents-branch-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -85,9 +87,9 @@ export default function AgentBranchPicker({ root }: { root: string }) {
           setOpen((value) => !value);
         }}
       >
-        <GitBranch size={13} />
+        <GitBranch size={15} />
         <span>{status.branch || "No branch"}</span>
-      </button>
+      </Button>
       {open ? (
         <div
           className="agents-branch-popover"
@@ -105,7 +107,7 @@ export default function AgentBranchPicker({ root }: { root: string }) {
               onClick={() => void choose(branch)}
             >
               <span>{branch}</span>
-              {branch === status.branch ? <Check size={13} /> : null}
+              {branch === status.branch ? <Check size={15} /> : null}
             </button>
           ))}
           {status.branches.length === 0 ? (

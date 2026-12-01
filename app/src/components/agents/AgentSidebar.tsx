@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Archive,
   ChevronDown,
   ChevronRight,
+  FolderOpen,
+  FolderPlus,
   PanelLeftClose,
   Pencil,
   Plus,
@@ -15,7 +18,9 @@ import type {
   AgentProject,
   AgentProviderInstance,
   AgentThreadSummary,
+  OpenInEditor,
 } from "../../lib/agents/types";
+import { Button, IconButton, Input } from "../../ui";
 import AgentStatusDot from "./AgentStatusDot";
 import ProviderIcon from "./ProviderIcon";
 
@@ -25,9 +30,13 @@ export default function AgentSidebar({
   providers,
   activeProjectId,
   activeThreadId,
+  activeSubagentId,
+  onOpenSubagent,
   onAddProject,
   onSelectProject,
   onRemoveProject,
+  onOpenProjectInEditor,
+  onRevealProject,
   onNewThread,
   onOpenThread,
   onDeleteThread,
@@ -35,6 +44,8 @@ export default function AgentSidebar({
   onArchiveThread,
   onHide,
   showHide = true,
+  openInEditor = "arc",
+  allowWorktreeOpen = true,
   onClose,
 }: {
   projects: AgentProject[];
@@ -42,9 +53,13 @@ export default function AgentSidebar({
   providers: AgentProviderInstance[];
   activeProjectId: string | null;
   activeThreadId: string | null;
+  activeSubagentId: string | null;
+  onOpenSubagent: (subagentId: string) => void;
   onAddProject: () => void;
   onSelectProject: (projectId: string) => void;
   onRemoveProject: (projectId: string) => void;
+  onOpenProjectInEditor: (path: string, editor: OpenInEditor) => void;
+  onRevealProject?: (path: string) => void;
   onNewThread: (projectId: string) => void;
   onOpenThread: (threadId: string) => void;
   onDeleteThread: (threadId: string) => void;
@@ -52,12 +67,18 @@ export default function AgentSidebar({
   onArchiveThread: (threadId: string, archived: boolean) => void;
   onHide?: () => void;
   showHide?: boolean;
+  openInEditor?: OpenInEditor;
+  allowWorktreeOpen?: boolean;
   onClose?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(activeProjectId ? [activeProjectId] : []),
   );
   const [archivedOpen, setArchivedOpen] = useState<Set<string>>(new Set());
+  const [expandedSubagentThreads, setExpandedSubagentThreads] = useState<Set<string>>(
+    new Set(),
+  );
+  const [subagentShowAll, setSubagentShowAll] = useState<Set<string>>(new Set());
   const [renamingId, setRenamingId] = useState("");
   const [renameValue, setRenameValue] = useState("");
   const [contextMenu, setContextMenu] = useState<{
@@ -156,6 +177,83 @@ export default function AgentSidebar({
     });
   };
 
+  const toggleSubagents = (threadId: string) => {
+    setExpandedSubagentThreads((current) => {
+      const next = new Set(current);
+      if (next.has(threadId)) next.delete(threadId);
+      else next.add(threadId);
+      return next;
+    });
+  };
+
+  const renderSubagents = (
+    threadId: string,
+    subagents: AgentThreadSummary["subagents"],
+    parentId: string | undefined,
+    depth: number,
+    rows: ReactNode[],
+  ) => {
+    const children = subagents.filter(
+      (subagent) => (subagent.parentSubagentId ?? undefined) === parentId,
+    );
+    if (!children.length) return;
+    const showAllKey = `${threadId}:${parentId ?? "root"}`;
+    const visible = subagentShowAll.has(showAllKey)
+      ? children
+      : children.slice(0, 20);
+    for (const subagent of visible) {
+      rows.push(
+        <li
+          key={subagent.id}
+          className={`agents-subagent-row${subagent.id === activeSubagentId ? " active" : ""}`}
+          style={
+            {
+              "--agents-subagent-depth": Math.min(depth, 2),
+            } as CSSProperties
+          }
+        >
+          <Button
+            variant="ghost"
+            className="agents-subagent-button"
+            aria-current={
+              subagent.id === activeSubagentId ? "true" : undefined
+            }
+            onClick={() => onOpenSubagent(subagent.id)}
+          >
+            <AgentStatusDot status={subagent.status} />
+            <span className="agents-subagent-title">
+              {subagent.title || subagent.agent || "Subagent"}
+            </span>
+            {subagent.lastActivity ? (
+              <span className="agents-subagent-activity">
+                {subagent.lastActivity}
+              </span>
+            ) : null}
+          </Button>
+        </li>,
+      );
+      renderSubagents(threadId, subagents, subagent.id, depth + 1, rows);
+    }
+    if (children.length > visible.length) {
+      rows.push(
+        <li key={`${showAllKey}:more`} className="agents-subagent-more">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="agents-subagent-showall"
+            onClick={() =>
+              setSubagentShowAll((current) =>
+                new Set(current).add(showAllKey),
+              )
+            }
+          >
+            Show all
+          </Button>
+        </li>,
+      );
+    }
+  };
+
   const renderThread = (thread: AgentThreadSummary) => {
     if (renamingId === thread.id) {
       return (
@@ -185,10 +283,21 @@ export default function AgentSidebar({
     const provider = providers.find(
       (entry) => entry.id === thread.providerInstanceId,
     );
+    const subagents = thread.subagents.filter(
+      (subagent) =>
+        subagent.status === "starting" ||
+        subagent.status === "running" ||
+        subagent.status === "waiting" ||
+        subagent.status === "unknown",
+    );
+    const subagentRows: ReactNode[] = [];
+    if (expandedSubagentThreads.has(thread.id)) {
+      renderSubagents(thread.id, subagents, undefined, 0, subagentRows);
+    }
     return (
       <li
         key={thread.id}
-        className={thread.id === activeThreadId ? "active" : ""}
+        className={`${thread.id === activeThreadId ? "active" : ""}${subagents.length ? " agents-thread-item-has-subagents" : ""}`}
         onContextMenu={(event) => {
           event.preventDefault();
           setContextMenu({
@@ -198,6 +307,24 @@ export default function AgentSidebar({
           });
         }}
       >
+        <div className="agents-thread-row">
+        {subagents.length ? (
+          <IconButton
+            label={`${expandedSubagentThreads.has(thread.id) ? "Hide" : "Show"} subagents for ${thread.title}`}
+            className="agents-thread-chevron"
+            aria-expanded={expandedSubagentThreads.has(thread.id)}
+            aria-controls={`agents-subagents-${thread.id}`}
+            onClick={() => toggleSubagents(thread.id)}
+          >
+            {expandedSubagentThreads.has(thread.id) ? (
+              <ChevronDown size={14} />
+            ) : (
+              <ChevronRight size={14} />
+            )}
+          </IconButton>
+        ) : (
+          <span className="agents-thread-chevron-spacer" aria-hidden="true" />
+        )}
         <button
           type="button"
           className="agents-thread-button"
@@ -210,7 +337,7 @@ export default function AgentSidebar({
           <span className="agents-thread-provider" title={provider?.label}>
             <ProviderIcon
               driver={provider?.driver ?? "opencode"}
-              size={13}
+              size={15}
             />
           </span>
         </button>
@@ -239,6 +366,18 @@ export default function AgentSidebar({
               <Archive size={15} />
               {thread.archivedAt ? "Unarchive" : "Archive"}
             </button>
+            {thread.worktreePath && allowWorktreeOpen ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  onOpenProjectInEditor(thread.worktreePath!, openInEditor);
+                }}
+              >
+                <FolderPlus size={15} /> Open worktree
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"
@@ -248,6 +387,15 @@ export default function AgentSidebar({
               <Trash2 size={15} /> Delete
             </button>
           </div>
+        ) : null}
+        </div>
+        {expandedSubagentThreads.has(thread.id) ? (
+          <ul
+            id={`agents-subagents-${thread.id}`}
+            className="agents-subagent-list"
+          >
+            {subagentRows}
+          </ul>
         ) : null}
       </li>
     );
@@ -267,29 +415,25 @@ export default function AgentSidebar({
       <div className="agents-sidebar-top">
         <span>Workspace</span>
         {onClose ? (
-          <button
-            type="button"
-            className="agents-icon-button"
-            aria-label="Close projects and chats"
+          <IconButton
+            label="Close projects and chats"
             onClick={onClose}
           >
             <X size={18} />
-          </button>
+          </IconButton>
         ) : showHide && onHide ? (
-          <button
-            type="button"
-            className="agents-icon-button"
+          <IconButton
+            label="Hide projects and chats"
             title="Hide projects and chats"
-            aria-label="Hide projects and chats"
             onClick={onHide}
           >
             <PanelLeftClose size={18} />
-          </button>
+          </IconButton>
         ) : null}
       </div>
       <label className="agents-sidebar-search">
         <Search size={16} />
-        <input
+        <Input
           type="search"
           value={query}
           placeholder="Search projects and chats"
@@ -297,30 +441,27 @@ export default function AgentSidebar({
           onChange={(event) => setQuery(event.target.value)}
         />
         {query ? (
-          <button
-            type="button"
-            aria-label="Clear search"
+          <IconButton
+            label="Clear search"
             onClick={() => setQuery("")}
           >
             <X size={15} />
-          </button>
+          </IconButton>
         ) : null}
       </label>
       <section className="agents-sidebar-section">
         <header>
           <h2>Projects</h2>
-          <button
-            type="button"
-            className="agents-icon-button"
+          <IconButton
+            label="Add project"
             title="Add project"
-            aria-label="Add project"
             onClick={() => {
               setContextMenu(null);
               onAddProject();
             }}
           >
             <Plus size={17} />
-          </button>
+          </IconButton>
         </header>
         <ul className="agents-project-list">
           {visibleProjects.map((project) => {
@@ -345,10 +486,9 @@ export default function AgentSidebar({
                 className={`agents-project-item${project.id === activeProjectId ? " active" : ""}`}
               >
                 <div className="agents-project-row">
-                  <button
-                    type="button"
-                    className="agents-icon-button agents-project-chevron"
-                    aria-label={isExpanded ? "Collapse chats" : "Expand chats"}
+                  <IconButton
+                    label={isExpanded ? "Collapse chats" : "Expand chats"}
+                    className="agents-project-chevron"
                     aria-expanded={isExpanded}
                     onClick={() => toggleProject(project.id)}
                   >
@@ -357,7 +497,7 @@ export default function AgentSidebar({
                     ) : (
                       <ChevronRight size={15} />
                     )}
-                  </button>
+                  </IconButton>
                   <button
                     type="button"
                     className="agents-project-button"
@@ -384,24 +524,30 @@ export default function AgentSidebar({
                       <span className="agents-untrusted-pill">Untrusted</span>
                     ) : null}
                   </button>
-                  <button
-                    type="button"
-                    className="agents-icon-button"
-                    aria-label={`New chat in ${project.name}`}
+                  <IconButton
+                    label={`New chat in ${project.name}`}
                     title="New chat"
                     onClick={() => onNewThread(project.id)}
                   >
                     <Plus size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="agents-icon-button agents-project-menu-button"
-                    aria-label={`Remove ${project.name}`}
+                  </IconButton>
+                  {onRevealProject ? (
+                    <IconButton
+                      label={`Open ${project.name} in file explorer`}
+                      title="Open in file explorer"
+                      onClick={() => onRevealProject(project.path)}
+                    >
+                      <FolderOpen size={16} />
+                    </IconButton>
+                  ) : null}
+                  <IconButton
+                    label={`Remove ${project.name}`}
+                    className="agents-project-menu-button"
                     title="Remove project"
                     onClick={() => void confirmRemoveProject(project)}
                   >
                     <Trash2 size={16} />
-                  </button>
+                  </IconButton>
                 </div>
                 {isExpanded ? (
                   <>

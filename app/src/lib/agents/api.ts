@@ -10,6 +10,8 @@ import type {
   AgentProviderInstance,
   AgentQuestion,
   AgentRun,
+  AgentSubagent,
+  AgentSubagentDetail,
   AgentThread,
   AgentThreadDetail,
   AgentThreadSummary,
@@ -56,6 +58,8 @@ export const agentsApi = {
     }),
   openThread: (threadId: string) =>
     invoke<AgentThreadDetail>("agent_thread_open", { threadId }),
+  openSubagent: (subagentId: string) =>
+    invoke<AgentSubagentDetail>("agent_subagent_open", { subagentId }),
   renameThread: (threadId: string, title: string) =>
     invoke<void>("agent_thread_rename", { threadId, title }),
   setThreadModel: (threadId: string, model: AgentModelRef | null) =>
@@ -106,6 +110,8 @@ export const agentsApi = {
   githubListRepos: () => invoke<GithubRepo[]>("github_list_repos"),
   githubCloneRepo: (slug: string, parent?: string | null) =>
     invoke<string>("github_clone_repo", { slug, parent: parent ?? null }),
+  githubCloneProject: (slug: string) =>
+    invoke<AgentProject>("github_clone_repo", { slug }),
   openProjectInEditor: (path: string, editor: OpenInEditor) =>
     invoke<void>("open_project_in_editor", { path, editor }),
 };
@@ -118,6 +124,7 @@ export type AgentsEventHandlers = {
   onApprovalResolved?: (approval: AgentApproval) => void;
   onQuestionRequested?: (question: AgentQuestion) => void;
   onQuestionResolved?: (question: AgentQuestion) => void;
+  onSubagent?: (subagent: AgentSubagent) => void;
   onProviderStatus?: (status: ProviderStatus) => void;
   onNotice?: (notice: { kind?: string }) => void;
 };
@@ -143,6 +150,8 @@ export async function subscribeAgents(
     await add("agent://question-requested", handlers.onQuestionRequested);
   if (handlers.onQuestionResolved)
     await add("agent://question-resolved", handlers.onQuestionResolved);
+  if (handlers.onSubagent)
+    await add("agent://subagent-updated", handlers.onSubagent);
   if (handlers.onProviderStatus)
     await add("agent://provider-status", handlers.onProviderStatus);
   if (handlers.onNotice) await add("agent://notice", handlers.onNotice);

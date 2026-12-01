@@ -1,0 +1,70 @@
+.action-button:focus-visible,
+.icon-button:focus-visible,
+.ui-menu-item:focus-visible,
+.ui-badge:focus-visible {
+  outline: 1px solid var(--app-focus-ring);
+  outline-offset: 1px;
+}
+
+.arc-dialog-overlay {
+  z-index: var(--z-dialog);
+  background: var(--app-overlay);
+}
+
+.ui-menu {
+  min-width: 180px;
+  padding: var(--space-xs);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  background: var(--app-raised);
+  color: var(--app-text);
+  box-shadow: var(--app-shadow-md);
+  font-size: var(--font-md);
+}
+
+.ui-menu-item {
+  width: 100%;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  font-size: var(--font-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-menu-item:hover:not(:disabled),
+.ui-menu-item[data-selected="true"] {
+  background: var(--app-hover);
+}
+
+.ui-menu-item[data-selected="true"] {
+  color: var(--app-text);
+}
+
+.ui-menu-item.is-danger {
+  color: var(--app-error);
+}
+
+.ui-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui-menu-shortcut {
+  margin-left: auto;
+  color: var(--app-muted);
+  font-size: var(--font-sm);
+}
+
+.ui-menu-separator {
+  height: 1px;
+  margin: var(--space-xs) 0;
+  background: var(--app-border);
+}

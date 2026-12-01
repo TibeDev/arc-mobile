@@ -1,0 +1,66 @@
+.ui-dialog {
+  position: relative;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-xl);
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: var(--app-shadow-md);
+}
+
+.ui-dialog::backdrop {
+  background: var(--app-overlay);
+}
+
+.ui-dialog--sm {
+  width: min(360px, calc(100vw - 32px));
+}
+
+.ui-dialog--lg {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.ui-dialog-close {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md);
+  z-index: 1;
+}
+
+.ui-dialog-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xl) var(--space-xl) 0;
+}
+
+.ui-dialog-title {
+  margin: 0;
+  color: var(--app-text);
+  font-size: var(--font-xl);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.ui-dialog-description {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: var(--font-md);
+  line-height: var(--leading-normal);
+}
+
+.ui-dialog-body {
+  padding: var(--space-lg) var(--space-xl);
+}
+
+.ui-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-xl) var(--space-xl);
+}

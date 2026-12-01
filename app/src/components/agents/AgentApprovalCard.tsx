@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { Button } from "../../ui";
+import { useEffect, useRef } from "react";
 import { ShieldAlert } from "lucide-react";
 import { showArcDialog } from "../../lib/dialog";
 import type { AgentApproval } from "../../lib/agents/types";
@@ -12,6 +13,9 @@ export default function AgentApprovalCard({
 }) {
   const resolved = Boolean(approval.decision);
   const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!resolved) actionsRef.current?.querySelector("button")?.focus();
+  }, [resolved]);
   const confirmAlways = async () => {
     const choice = await showArcDialog({
       title: "Allow this every time?",
@@ -30,6 +34,11 @@ export default function AgentApprovalCard({
         <ShieldAlert size={15} />
         <strong>{approval.title}</strong>
       </header>
+      {approval.subagentId ? (
+        <p className="agents-question-source">
+          Subagent: {approval.sourceTitle ?? "Subagent"}
+        </p>
+      ) : null}
       <p className="agents-approval-detail">{approval.detail}</p>
       {approval.resources?.length ? (
         <ul className="agents-resource-list">
@@ -62,27 +71,24 @@ export default function AgentApprovalCard({
             buttons[(current + offset + buttons.length) % buttons.length].focus();
           }}
         >
-          <button
-            type="button"
-            className="action-button action-button--primary"
+          <Button
+            variant="primary"
             onClick={() => onRespond("once")}
           >
             Allow once
-          </button>
-          <button
-            type="button"
-            className="action-button action-button--secondary"
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => void confirmAlways()}
           >
             Allow always
-          </button>
-          <button
-            type="button"
-            className="action-button action-button--secondary agents-danger"
+          </Button>
+          <Button
+            variant="secondary" className="agents-danger"
             onClick={() => onRespond("reject")}
           >
             Deny
-          </button>
+          </Button>
         </div>
       )}
     </article>
