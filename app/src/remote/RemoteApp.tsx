@@ -164,10 +164,6 @@ export default function RemoteApp({
     );
   }, [session]);
 
-  const insecureTailscale = Boolean(
-    currentRoute && currentRoute.kind === "tailscale" && !currentRoute.secure,
-  );
-
   const notificationRoutes = useMemo(() => {
     const seen = new Set<string>();
     return [activeBase(), ...session.routes.map((route) => route.url)]
@@ -377,7 +373,7 @@ export default function RemoteApp({
       : notificationStatus?.lastError
         ? `${notificationStatus.lastError}. Open Arc to reconnect.`
         : notificationStatus?.connected
-          ? `Connected${notificationStatus.route ? ` · ${notificationStatus.route}` : ""}`
+          ? "Connected"
           : "Waiting for Arc";
 
   const showAgents = () => {
@@ -517,11 +513,6 @@ export default function RemoteApp({
       {connection === "closed" && (
         <div className="remote-banner" role="status">
           Reconnecting to Arc…
-        </div>
-      )}
-      {insecureTailscale && (
-        <div className="remote-banner" role="status">
-          HTTPS is recommended for full browser features on Tailscale.
         </div>
       )}
       <main className="remote-main">
