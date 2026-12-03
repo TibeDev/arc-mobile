@@ -75,10 +75,6 @@ export function activeEnvironmentId(): string {
   return active?.environmentId ?? "";
 }
 
-export function activeCredential(): string {
-  return active?.credential ?? "";
-}
-
 function activate(environment: SavedEnvironment, route: RemoteRoute): void {
   active = {
     base: normalizeBase(route.url),

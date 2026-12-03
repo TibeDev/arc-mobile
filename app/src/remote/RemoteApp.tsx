@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { App as CapacitorApp } from "@capacitor/app";
 import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import { showArcDialog } from "../lib/dialog";
@@ -10,11 +9,13 @@ import type { OpenInEditor } from "../lib/agents/types";
 import { closeTransport, listen, setTransport } from "../lib/transport";
 import { createWebSocketTransport } from "./transport";
 import type { Bootstrap } from "./session";
-import { activeBase, activeCredential, apiUrl, authHeaders } from "../connection";
+import { activeBase, apiUrl, authHeaders } from "../connection";
 import {
-  AgentNotifications,
+  agentNotificationsEnabled,
   agentNotificationsSupported,
-  type AgentNotificationStatus,
+  disableAgentNotifications,
+  enableAgentNotifications,
+  watchAgentNotifications,
 } from "../lib/agentNotifications";
 import FileBrowser from "./files/FileBrowser";
 
@@ -45,12 +46,11 @@ export default function RemoteApp({
       : "vscode";
   });
   const [disconnecting, setDisconnecting] = useState(false);
-  const [notificationEnabled, setNotificationEnabled] = useState(false);
-  const [notificationStatus, setNotificationStatus] =
-    useState<AgentNotificationStatus | null>(null);
+  const [notificationEnabled, setNotificationEnabled] = useState(
+    agentNotificationsEnabled,
+  );
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [notificationError, setNotificationError] = useState("");
-  const [appActive, setAppActive] = useState(true);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const renameCancelRef = useRef(false);
@@ -164,62 +164,17 @@ export default function RemoteApp({
     );
   }, [session]);
 
-  const notificationRoutes = useMemo(() => {
-    const seen = new Set<string>();
-    return [activeBase(), ...session.routes.map((route) => route.url)]
-      .map((route) => route.trim().replace(/\/+$/, ""))
-      .filter((route) => {
-        if (!route || seen.has(route.toLowerCase())) return false;
-        seen.add(route.toLowerCase());
-        return true;
-      });
-  }, [session]);
-
-  const openNotificationThread = (threadId: string) => {
-    if (!threadId) return;
-    setTab("agents");
-    setSidebarHidden(true);
-    void store.openThread(threadId);
-  };
-
-  const startAgentNotifications = async () => {
-    const credential = activeCredential();
-    if (!credential) throw new Error("Connect to an Arc host first.");
-    await AgentNotifications.start({
-      environmentId: session.environmentId,
-      environmentLabel: currentRoute?.host ?? "Arc host",
-      routes: notificationRoutes,
-      credential,
-    });
-  };
-
-  const enableAgentNotifications = async () => {
+  const toggleAgentNotifications = async () => {
     if (notificationBusy) return;
     setNotificationError("");
+    if (notificationEnabled) {
+      disableAgentNotifications();
+      setNotificationEnabled(false);
+      return;
+    }
     setNotificationBusy(true);
     try {
-      const permission = await AgentNotifications.requestNotifications();
-      if (!permission.granted) {
-        setNotificationError(
-          "Android notification permission was not granted. Enable notifications for Arc in system settings.",
-        );
-        return;
-      }
-      const status = await AgentNotifications.status();
-      if (status.batteryOptimized) {
-        const choice = await showArcDialog({
-          title: "Run Arc in the background?",
-          message:
-            "Android may pause the connection. Allow Arc to run in the background?",
-          buttons: [
-            { label: "Not now", value: "later" },
-            { label: "Open settings", value: "settings", primary: true },
-          ],
-        });
-        if (choice === "settings") await AgentNotifications.openBatterySettings();
-      }
-      await startAgentNotifications();
-      setNotificationStatus(await AgentNotifications.status());
+      await enableAgentNotifications();
       setNotificationEnabled(true);
     } catch (cause) {
       setNotificationError(cause instanceof Error ? cause.message : String(cause));
@@ -228,111 +183,27 @@ export default function RemoteApp({
     }
   };
 
-  const disableAgentNotifications = async () => {
-    if (notificationBusy) return;
-    setNotificationError("");
-    setNotificationBusy(true);
-    try {
-      await AgentNotifications.stop();
-      setNotificationEnabled(false);
-      setNotificationStatus(await AgentNotifications.status());
-    } catch (cause) {
-      setNotificationError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setNotificationBusy(false);
-    }
-  };
-
   useEffect(() => {
-    if (!agentNotificationsSupported()) return;
     let disposed = false;
-    const handles: { remove: () => Promise<void> }[] = [];
-    void (async () => {
-      const status = await AgentNotifications.status();
-      if (disposed) return;
-      setNotificationStatus(status);
-      setNotificationEnabled(status.enabled);
-      const launchThread = await AgentNotifications.consumeLaunchThread();
-      if (!disposed) openNotificationThread(launchThread ?? "");
-      if (
-        status.enabled &&
-        status.environmentId &&
-        status.environmentId !== session.environmentId
-      ) {
-        const choice = await showArcDialog({
-          title: "Move notifications?",
-          message:
-            "Agent notifications are on for another Arc host. Move the background connection to this one?",
-          buttons: [
-            { label: "Turn off", value: "off" },
-            { label: "Move here", value: "move", primary: true },
-          ],
-        });
-        if (disposed) return;
-        if (choice === "move") {
-          try {
-            await AgentNotifications.stop();
-            await startAgentNotifications();
-            setNotificationEnabled(true);
-            setNotificationStatus(await AgentNotifications.status());
-          } catch (cause) {
-            setNotificationError(
-              cause instanceof Error ? cause.message : String(cause),
-            );
-          }
-        } else {
-          await AgentNotifications.stop();
-          setNotificationEnabled(false);
-        }
-      } else if (status.enabled && !status.connected) {
-        try {
-          await startAgentNotifications();
-          setNotificationStatus(await AgentNotifications.status());
-        } catch (cause) {
-          setNotificationError(
-            cause instanceof Error ? cause.message : String(cause),
-          );
-        }
-      }
-    })().catch((cause: unknown) => {
-      if (!disposed) {
-        setNotificationError(
-          cause instanceof Error ? cause.message : String(cause),
-        );
-      }
+    let dispose: (() => void) | undefined;
+    void watchAgentNotifications({
+      threadTitle: (threadId) =>
+        store.getSnapshot().threads.find((thread) => thread.id === threadId)
+          ?.title,
+      onOpen: (threadId) => {
+        setTab("agents");
+        setSidebarHidden(true);
+        void store.openThread(threadId);
+      },
+    }).then((next) => {
+      if (disposed) next();
+      else dispose = next;
     });
-    void AgentNotifications.onNotificationAction(openNotificationThread).then(
-      (handle) => handles.push(handle),
-    );
-    void AgentNotifications.onConnection((next) =>
-      setNotificationStatus((previous) =>
-        previous
-          ? { ...previous, connected: next.connected, route: next.route }
-          : previous,
-      ),
-    ).then((handle) => handles.push(handle));
-    void CapacitorApp.addListener("appStateChange", ({ isActive }) => {
-      setAppActive(isActive);
-      if (isActive) {
-        void AgentNotifications.consumeLaunchThread().then((threadId) =>
-          openNotificationThread(threadId ?? ""),
-        );
-      }
-    }).then((handle) => handles.push(handle));
     return () => {
       disposed = true;
-      for (const handle of handles) void handle.remove();
+      dispose?.();
     };
-  }, [session.environmentId]);
-
-  useEffect(() => {
-    if (!agentNotificationsSupported()) return;
-    void AgentNotifications.setForeground({
-      foreground: appActive,
-      activeThreadId:
-        appActive && tab === "agents" ? (state.activeThreadId ?? null) : null,
-    }).catch(() => undefined);
-  }, [appActive, tab, state.activeThreadId]);
+  }, [session]);
 
   const pending =
     (state.detail?.approvals.filter((approval) => !approval.decision).length ??
@@ -402,13 +273,6 @@ export default function RemoteApp({
     } catch {
       // Leave the local credential cleared even when the desktop is offline.
     } finally {
-      if (notificationEnabled) {
-        try {
-          await AgentNotifications.stop();
-        } catch {
-          // The host is already being forgotten.
-        }
-      }
       closeTransport();
       onDisconnect();
     }
@@ -573,11 +437,7 @@ export default function RemoteApp({
                     aria-checked={notificationEnabled}
                     className={`remote-host-row ${notificationEnabled ? "active" : ""}`}
                     disabled={notificationBusy}
-                    onClick={() =>
-                      notificationEnabled
-                        ? void disableAgentNotifications()
-                        : void enableAgentNotifications()
-                    }
+                    onClick={() => void toggleAgentNotifications()}
                   >
                     <span>Notify when a chat finishes</span>
                     <span>
@@ -588,23 +448,13 @@ export default function RemoteApp({
                           : "Off"}
                     </span>
                   </button>
-                  {notificationEnabled && notificationStatus?.batteryOptimized ? (
-                    <button
-                      type="button"
-                      className="remote-host-row"
-                      onClick={() => void AgentNotifications.openBatterySettings()}
-                    >
-                      <span>Allow background running</span>
-                      <span>Open settings</span>
-                    </button>
-                  ) : null}
                   {notificationError && (
                     <p className="remote-error">{notificationError}</p>
                   )}
                 </>
               ) : (
                 <p className="remote-note">
-                  Agent notifications are available in the Android app.
+                  Agent notifications are available in the mobile app.
                 </p>
               )}
             </div>
