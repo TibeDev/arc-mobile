@@ -159,6 +159,7 @@ export default function AgentComposer({
   providerRunning,
   contextUsage,
   contextWindow,
+  initialText,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
@@ -177,6 +178,7 @@ export default function AgentComposer({
   providerRunning: boolean;
   contextUsage?: AgentContextUsage;
   contextWindow?: number;
+  initialText?: string;
 }) {
   const [value, setValue] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -185,6 +187,7 @@ export default function AgentComposer({
   const attachmentsRef = useRef<Attachment[]>([]);
   const pendingSelectionRef = useRef<Range | null>(null);
   const skipBeforeInputRef = useRef(false);
+  const appliedInitialTextRef = useRef(false);
   const hasTauri = false;
 
   const hints = useMemo(() => {
@@ -441,6 +444,15 @@ export default function AgentComposer({
     selection?.addRange(range);
     syncValue();
   };
+
+  useEffect(() => {
+    if (appliedInitialTextRef.current || initialText === undefined) return;
+    appliedInitialTextRef.current = true;
+    const existing = editorRef.current?.innerText.trim() ?? "";
+    replaceEditorText(
+      existing ? `${existing}\n\n${initialText}` : initialText,
+    );
+  }, [initialText]);
 
   const pickFiles = async () => undefined;
 

@@ -150,7 +150,7 @@ The app has one safe-area owner: the `.remote-shell`.
 | top bar: title + one context action             |
 | optional banner: reconnecting / insecure route  |
 | main content                                    |
-| bottom navigation: Projects Chat Files Settings |
+| bottom navigation: Projects Chat Issues Files Settings |
 | home indicator safe area                        |
 +------------------------------------------------+
 ```
@@ -181,12 +181,13 @@ Rules:
 
 ### Bottom navigation
 
-Four destinations:
+Five destinations:
 
 1. **Projects** opens the projects and chats panel.
 2. **Chat** returns to the active conversation.
-3. **Files** opens the workspace browser.
-4. **Settings** opens the settings sheet.
+3. **Issues** opens the GitHub issue list.
+4. **Files** opens the workspace browser.
+5. **Settings** opens the settings sheet.
 
 Behavior:
 

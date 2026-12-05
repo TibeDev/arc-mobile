@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
+import { CircleDot, FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
+import IssuesPanel from "../components/IssuesPanel";
 import { showArcDialog } from "../lib/dialog";
 import { errorMessage } from "../lib/errors";
 import { basename } from "../lib/paths";
 import { registerBackHandler } from "../lib/back";
+import { agentsApi } from "../lib/agents/api";
 import { store } from "../lib/agents/store";
 import { useAgentsStore } from "../lib/agents/useAgentsStore";
-import type { OpenInEditor } from "../lib/agents/types";
+import type { IssueChatSeed, OpenInEditor } from "../lib/agents/types";
 import { closeTransport, listen, setTransport } from "../lib/transport";
 import { createWebSocketTransport } from "./transport";
 import type { Bootstrap } from "./session";
@@ -39,7 +41,10 @@ export default function RemoteApp({
   onDisconnect: () => void;
 }) {
   const session = initialSession;
-  const [tab, setTab] = useState<"files" | "agents" | "settings">("agents");
+  const [tab, setTab] = useState<"files" | "agents" | "issues" | "settings">(
+    "agents",
+  );
+  const [issueChatSeed, setIssueChatSeed] = useState<IssueChatSeed | null>(null);
   const [connection, setConnection] = useState<"open" | "closed">("open");
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [sidebarHidden, setSidebarHidden] = useState(true);
@@ -222,17 +227,21 @@ export default function RemoteApp({
   const title =
     tab === "settings"
       ? "Settings"
-      : tab === "files"
-        ? workspaceName || "Files"
-        : activeThread?.title || activeProject?.name || "Arc";
+      : tab === "issues"
+        ? "Issues"
+        : tab === "files"
+          ? workspaceName || "Files"
+          : activeThread?.title || activeProject?.name || "Arc";
   const subtitle =
     tab === "settings"
       ? "Settings"
-      : tab === "files"
-        ? "Files"
-        : activeThread
-          ? activeProject?.name || "Chat"
-          : "Chat";
+      : tab === "issues"
+        ? "Issues"
+        : tab === "files"
+          ? "Files"
+          : activeThread
+            ? activeProject?.name || "Chat"
+            : "Chat";
 
   const showAgents = () => {
     setTab("agents");
@@ -242,6 +251,28 @@ export default function RemoteApp({
   const showFiles = () => {
     setTab("files");
     setSidebarHidden(true);
+  };
+
+  const agentsHost = {
+    openExternalUrl: (url: string) => {
+      window.open(url, "_blank", "noopener,noreferrer");
+    },
+    cloneProject: async (repo: string) => {
+      const project = await agentsApi.githubCloneProject(repo);
+      await store.refreshProjects();
+      await store.selectProject(project.id);
+      return project;
+    },
+  };
+
+  const showIssues = () => {
+    setTab("issues");
+    setSidebarHidden(true);
+  };
+
+  const startIssueChat = (seed: IssueChatSeed) => {
+    setIssueChatSeed(seed);
+    showAgents();
   };
 
   const showSettings = () => {
@@ -369,6 +400,13 @@ export default function RemoteApp({
       <main className="remote-main">
         {tab === "files" ? (
           <FileBrowser workspace={session.workspace} />
+        ) : tab === "issues" ? (
+          <IssuesPanel
+            workspace={session.workspace ?? ""}
+            onStartChat={startIssueChat}
+            openExternal={agentsHost.openExternalUrl}
+            cloneProject={agentsHost.cloneProject}
+          />
         ) : tab === "settings" ? (
           <section className="remote-settings remote-settings-page">
             <div className="remote-settings-section">
@@ -483,6 +521,8 @@ export default function RemoteApp({
             showSidebarToggle={false}
             stopProviderOnUnmount={false}
             addProjectMode="path"
+            issueChatSeed={issueChatSeed}
+            onIssueChatSeedHandled={() => setIssueChatSeed(null)}
           />
         )}
       </main>
@@ -512,6 +552,16 @@ export default function RemoteApp({
               {pending}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          className={`remote-nav-item ${tab === "issues" ? "active" : ""}`}
+          onClick={showIssues}
+          aria-label="Issues"
+          aria-current={tab === "issues" ? "page" : undefined}
+        >
+          <CircleDot size={20} />
+          <span>Issues</span>
         </button>
         <button
           type="button"

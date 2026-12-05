@@ -444,20 +444,26 @@ export const store = {
       return false;
     }
   },
-  async createThreadFor(projectId: string, providerId?: string, model?: AgentModelRef) {
+  async createThreadFor(
+    projectId: string,
+    providerId?: string,
+    model?: AgentModelRef,
+  ): Promise<string | null> {
     const provider = providerId
       ? state.providers.find((entry) => entry.id === providerId)
       : (state.providers.find((entry) => entry.id === state.status?.instanceId) ??
         state.providers[0]);
-    if (!projectId || !provider) return;
+    if (!projectId || !provider) return null;
     try {
       const thread = await agentsApi.createThread(projectId, provider.id, model);
       upsertThread(thread);
       setState({ activeProjectId: projectId, activeThreadId: thread.id });
       await store.openThread(thread.id);
       setState({ error: "" });
+      return thread.id;
     } catch (error) {
       fail(error);
+      return null;
     }
   },
   async createThread(providerId?: string, model?: AgentModelRef) {

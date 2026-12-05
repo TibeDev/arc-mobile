@@ -50,6 +50,9 @@ export default function AgentConversation({
   dirtyPaths,
   confirmDirtyFiles,
   onSaveAllDirty,
+  initialText,
+  autoSend = false,
+  onSeedApplied,
 }: {
   detail: AgentThreadDetail;
   subagentDetail: AgentSubagentDetail | null;
@@ -73,6 +76,9 @@ export default function AgentConversation({
   dirtyPaths: string[];
   confirmDirtyFiles: boolean;
   onSaveAllDirty: () => Promise<boolean>;
+  initialText?: string;
+  autoSend?: boolean;
+  onSeedApplied?: () => void;
 }) {
   const thread = detail.thread;
   const [providerId, setProviderId] = useState(thread.providerInstanceId);
@@ -208,6 +214,18 @@ export default function AgentConversation({
     }
   };
 
+  const appliedSeedRef = useRef(false);
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+  useEffect(() => {
+    if (appliedSeedRef.current || initialText === undefined) return;
+    appliedSeedRef.current = true;
+    onSeedApplied?.();
+    if (autoSend) void sendRef.current(initialText);
+  }, [autoSend, initialText, onSeedApplied]);
+
   return (
     <section className="agents-conversation" aria-label="Conversation">
       <div className="agents-chat-topbar">
@@ -272,6 +290,7 @@ export default function AgentConversation({
             </div>
           ) : null}
       <AgentComposer
+        initialText={initialText}
         onSend={(text) => void send(text)}
         onStop={() => void store.interrupt(thread.id)}
         busy={busy}

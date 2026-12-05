@@ -8,7 +8,7 @@ import { MessagesSquare, Plus, X } from "lucide-react";
 import { agentsApi } from "../../lib/agents/api";
 import { store } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
-import type { OpenInEditor } from "../../lib/agents/types";
+import type { IssueChatSeed, OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
 import { errorMessage } from "../../lib/errors";
@@ -41,6 +41,8 @@ export default function AgentsWorkspace({
   openInEditor = "arc",
   onOpenInEditorChange = () => undefined,
   showSidebarToggle = true,
+  issueChatSeed = null,
+  onIssueChatSeedHandled = () => undefined,
 }: {
   editorWorkspace: string;
   editorDirtyPaths: string[];
@@ -60,6 +62,8 @@ export default function AgentsWorkspace({
   openInEditor?: OpenInEditor;
   onOpenInEditorChange?: (editor: OpenInEditor) => void;
   showSidebarToggle?: boolean;
+  issueChatSeed?: IssueChatSeed | null;
+  onIssueChatSeedHandled?: () => void;
 }) {
   const state = useAgentsStore();
   const pageRef = useRef<HTMLElement>(null);
@@ -68,6 +72,12 @@ export default function AgentsWorkspace({
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+  const [conversationSeed, setConversationSeed] = useState<{
+    threadId: string;
+    text: string;
+    autoSend: boolean;
+  } | null>(null);
+  const handledIssueSeed = useRef<IssueChatSeed | null>(null);
   const drag = useRef({
     startX: 0,
     startWidth: 0,
@@ -222,16 +232,20 @@ export default function AgentsWorkspace({
     }
   };
 
-  const createThreadFor = async (projectId: string) => {
+  const createThreadFor = async (
+    projectId: string,
+  ): Promise<string | null> => {
     const project = state.projects.find((entry) => entry.id === projectId);
-    if (project && !(await ensureProjectTrusted(project))) return;
+    if (project && !(await ensureProjectTrusted(project))) return null;
     const draft = state.threads.find(
       (thread) =>
         thread.projectId === projectId &&
         !thread.archivedAt &&
         !thread.hasMessages,
     );
+    let threadId: string | null = null;
     if (draft) {
+      threadId = draft.id;
       if (
         !(
           state.activeProjectId === projectId &&
@@ -242,10 +256,34 @@ export default function AgentsWorkspace({
         await store.openThreadForProject(projectId, draft.id);
       }
     } else {
-      await store.createThreadFor(projectId, defaultProviderId);
+      threadId = await store.createThreadFor(projectId, defaultProviderId);
     }
     if (narrow) closeNarrowSidebar();
+    return threadId;
   };
+
+  const createThreadForRef = useRef(createThreadFor);
+  useEffect(() => {
+    createThreadForRef.current = createThreadFor;
+  });
+
+  useEffect(() => {
+    if (!issueChatSeed || handledIssueSeed.current === issueChatSeed) return;
+    handledIssueSeed.current = issueChatSeed;
+    const seed = issueChatSeed;
+    void (async () => {
+      await store.ensureLoaded();
+      const threadId = await createThreadForRef.current(seed.projectId);
+      if (threadId) {
+        setConversationSeed({
+          threadId,
+          text: seed.prompt,
+          autoSend: seed.autoSend,
+        });
+      }
+      onIssueChatSeedHandled();
+    })();
+  }, [issueChatSeed, onIssueChatSeedHandled]);
 
   return (
     <main ref={pageRef} className="agents-workspace-page agents-workspace-embedded">
@@ -364,6 +402,17 @@ export default function AgentsWorkspace({
             dirtyPaths={editorDirtyPaths}
             confirmDirtyFiles={confirmDirtyFiles}
             onSaveAllDirty={onSaveAllDirty}
+            initialText={
+              conversationSeed?.threadId === state.detail.thread.id
+                ? conversationSeed.text
+                : undefined
+            }
+            autoSend={
+              conversationSeed?.threadId === state.detail.thread.id
+                ? conversationSeed.autoSend
+                : undefined
+            }
+            onSeedApplied={() => setConversationSeed(null)}
           />
         ) : !enabledProviders.length ? (
           <section className="agents-empty-conversation">

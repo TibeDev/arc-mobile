@@ -1,0 +1,199 @@
+.issues-panel {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--app-canvas);
+  color: var(--app-text);
+  font-size: var(--font-lg);
+}
+.issues-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-xl);
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-raised);
+}
+.issues-heading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.issues-heading > svg {
+  flex: 0 0 auto;
+  color: var(--app-muted);
+}
+.issues-heading > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.issues-heading strong {
+  font-size: var(--font-lg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.issues-heading span {
+  color: var(--app-muted);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+.issues-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.issues-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 220px;
+  color: var(--app-muted);
+}
+.issues-search > svg {
+  flex: 0 0 auto;
+}
+.issues-view-switch {
+  width: auto;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--app-raised);
+  color: var(--app-muted);
+  cursor: pointer;
+}
+.issues-view-switch span {
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+.issues-view-switch span.active {
+  background: var(--app-selected);
+  color: var(--app-text);
+}
+.issues-view-switch:hover span:not(.active) {
+  color: var(--app-text);
+}
+.issues-content {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--space-xl);
+}
+.issues-content > .ui-empty-state {
+  margin: auto;
+}
+.issues-loading {
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--app-muted);
+}
+.issues-list {
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
+}
+.issues-view-grid .issues-list {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.issues-view-grid .issues-list > .ui-empty-state {
+  grid-column: 1 / -1;
+}
+.issues-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+.issues-view-grid .issues-card {
+  height: 100%;
+}
+.issues-card .ui-card-header {
+  gap: var(--space-sm);
+}
+.issues-view-grid .issues-card .ui-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.issues-card-heading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.issues-repo {
+  overflow: hidden;
+  color: var(--app-muted);
+  font-size: var(--font-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.issues-number {
+  flex: 0 0 auto;
+  color: var(--app-muted);
+  font-family: var(--font-code);
+  font-size: var(--font-sm);
+}
+.issues-title {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  font-size: var(--font-lg);
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.issues-title .ui-button-content {
+  display: -webkit-box;
+  overflow: hidden;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.issues-title:hover:not(:disabled) {
+  background: transparent;
+  color: var(--app-accent);
+}
+.issues-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--app-muted);
+  font-size: var(--font-sm);
+}
+.issues-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: auto;
+}
+.issues-load-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-lg) 0 0;
+}
