@@ -39,8 +39,12 @@ type ActiveConnection = {
 const STORE_KEY = "environment";
 const STORE_KEY_LIST = "environments";
 const STORE_KEY_ACTIVE = "environment-active";
+// Never removed, so "Forget host" keeps it and Arc replaces this phone's old
+// session on the next pairing instead of listing it again.
+const STORE_KEY_DEVICE = "arc.device-id";
 const PROBE_TIMEOUT_MS = 2500;
 const ACCESS_TIMEOUT_MS = 8000;
+const LOGOUT_TIMEOUT_MS = 4000;
 
 let active: ActiveConnection | null = null;
 
@@ -163,17 +167,52 @@ export async function saveEnvironment(
   );
 }
 
+async function deviceId(): Promise<string | undefined> {
+  try {
+    const existing = await SecureStorage.getItem(STORE_KEY_DEVICE);
+    if (existing) return existing;
+    const created = Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    await SecureStorage.setItem(STORE_KEY_DEVICE, created);
+    return created;
+  } catch {
+    return undefined;
+  }
+}
+
+// Best effort: revoke this device's session on the host. Offline is fine.
+async function logout(environment: SavedEnvironment): Promise<void> {
+  const base = environment.lastRouteUrl ?? environment.routes[0]?.url;
+  if (!base) return;
+  try {
+    await fetch(`${normalizeBase(base)}/api/logout`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${environment.credential}` },
+      signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
+    });
+  } catch {
+    // Unreachable or already revoked.
+  }
+}
+
 export async function clearEnvironment(
   environmentId?: string,
 ): Promise<void> {
   try {
     if (!environmentId) {
+      await Promise.all((await loadEnvironments()).map(logout));
       active = null;
       await SecureStorage.removeItem(STORE_KEY_LIST);
       await SecureStorage.removeItem(STORE_KEY);
       return;
     }
     const environments = await loadEnvironments();
+    const target = environments.find(
+      (entry) => entry.environmentId === environmentId,
+    );
+    if (target) await logout(target);
     const remaining = environments.filter(
       (entry) => entry.environmentId !== environmentId,
     );
@@ -247,7 +286,7 @@ async function claimAccess(base: string, accessToken: string): Promise<string> {
   const response = await fetch(`${normalizeBase(base)}/api/access`, {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ token: accessToken }),
+    body: JSON.stringify({ token: accessToken, deviceId: await deviceId() }),
     signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS),
   });
   if (response.status === 401) {

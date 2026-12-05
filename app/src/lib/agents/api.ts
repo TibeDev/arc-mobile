@@ -118,6 +118,7 @@ export const agentsApi = {
 
 export type AgentsEventHandlers = {
   onThread?: (thread: AgentThread) => void;
+  onThreadDeleted?: (deleted: { threadId: string; projectId: string }) => void;
   onRun?: (run: AgentRun) => void;
   onItem?: (item: AgentItem) => void;
   onApprovalRequested?: (approval: AgentApproval) => void;
@@ -140,6 +141,8 @@ export async function subscribeAgents(
     unlisteners.push(await listen<T>(name, callback));
   };
   if (handlers.onThread) await add("agent://thread-updated", handlers.onThread);
+  if (handlers.onThreadDeleted)
+    await add("agent://thread-deleted", handlers.onThreadDeleted);
   if (handlers.onRun) await add("agent://run-updated", handlers.onRun);
   if (handlers.onItem) await add("agent://item-updated", handlers.onItem);
   if (handlers.onApprovalRequested)
