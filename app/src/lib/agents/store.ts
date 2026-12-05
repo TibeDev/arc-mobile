@@ -120,7 +120,7 @@ function upsertThread(thread: AgentThread) {
     archivedAt: thread.archivedAt,
     lastVisitedAt: thread.lastVisitedAt,
     hasMessages:
-      existing?.hasMessages ??
+      existing?.hasMessages ||
       (state.detail?.thread.id === thread.id &&
         state.detail.items.some((item) => item.kind === "user")),
     subagents: existing?.subagents ?? [],
@@ -141,8 +141,18 @@ function upsertRun(run: AgentRun) {
   setState({ detail: { ...state.detail, runs: upsertById(state.detail.runs, run) } });
 }
 
+function markHasMessages(threadId: string): AgentThreadSummary[] {
+  return state.threads.some((thread) => thread.id === threadId && !thread.hasMessages)
+    ? state.threads.map((thread) =>
+        thread.id === threadId ? { ...thread, hasMessages: true } : thread,
+      )
+    : state.threads;
+}
+
 function upsertItem(item: AgentItem) {
-  if (!state.detail) return;
+  // Older hosts send items without a thread id; treat those as the open chat.
+  const threadId = item.threadId ?? state.detail?.thread.id;
+  if (!threadId) return;
   if (item.subagentId) {
     if (
       state.subagentDetail?.subagent.id !== item.subagentId
@@ -157,19 +167,14 @@ function upsertItem(item: AgentItem) {
     });
     return;
   }
-  const markThread = item.kind === "user";
-  const detail = { ...state.detail, items: upsertById(state.detail.items, item) };
-  if (!markThread) {
-    setState({ detail });
+  const threads = item.kind === "user" ? markHasMessages(threadId) : state.threads;
+  if (state.detail?.thread.id !== threadId) {
+    if (threads !== state.threads) setState({ threads });
     return;
   }
   setState({
-    detail,
-    threads: state.threads.map((thread) =>
-      thread.id === state.detail?.thread.id && !thread.hasMessages
-        ? { ...thread, hasMessages: true }
-        : thread,
-    ),
+    detail: { ...state.detail, items: upsertById(state.detail.items, item) },
+    threads,
   });
 }
 
@@ -203,7 +208,7 @@ function upsertSubagent(subagent: AgentSubagent) {
 }
 
 function upsertApproval(approval: AgentApproval) {
-  if (!state.detail) return;
+  if (state.detail?.thread.id !== approval.threadId) return;
   setState({
     detail: {
       ...state.detail,
@@ -213,7 +218,7 @@ function upsertApproval(approval: AgentApproval) {
 }
 
 function upsertQuestion(question: AgentQuestion) {
-  if (!state.detail) return;
+  if (state.detail?.thread.id !== question.threadId) return;
   setState({
     detail: {
       ...state.detail,
@@ -222,11 +227,57 @@ function upsertQuestion(question: AgentQuestion) {
   });
 }
 
+const DELETED_ELSEWHERE = "This chat was deleted on another device.";
+const pendingDeletes = new Set<string>();
+
+function latestThreadIn(
+  threads: AgentThreadSummary[],
+  projectId: string | null,
+): AgentThreadSummary | undefined {
+  return threads
+    .filter((thread) => thread.projectId === projectId && !thread.archivedAt)
+    .sort((a, b) =>
+      (b.lastVisitedAt ?? b.updatedAt).localeCompare(a.lastVisitedAt ?? a.updatedAt),
+    )[0];
+}
+
+// The open chat no longer exists. Clear it so the screen and activeThreadId
+// agree, then open the project's latest chat.
+function leaveMissingThread(threadId: string, next: string | null) {
+  const notice = pendingDeletes.has(threadId) ? null : DELETED_ELSEWHERE;
+  const patch: Partial<AgentsState> = {
+    activeThreadId: next,
+    activeSubagentId: null,
+    detail: null,
+    subagentDetail: null,
+  };
+  if (notice) patch.error = notice;
+  setState(patch);
+  if (!next) return;
+  // openThread clears the error on success, so show the notice again after it.
+  void store.openThread(next).then(() => {
+    if (notice && state.activeThreadId === next && !state.error) {
+      setState({ error: notice });
+    }
+  });
+}
+
+function removeThread({ threadId }: { threadId: string }) {
+  const threads = state.threads.filter((thread) => thread.id !== threadId);
+  const wasOpen =
+    state.activeThreadId === threadId || state.detail?.thread.id === threadId;
+  setState({ threads });
+  if (wasOpen) {
+    leaveMissingThread(threadId, latestThreadIn(threads, state.activeProjectId)?.id ?? null);
+  }
+}
+
 async function startListeners() {
   if (listenersStarted) return listenersStarted;
   listenersStarted = (async () => {
     const unsubscribe = await subscribeAgents({
       onThread: upsertThread,
+      onThreadDeleted: removeThread,
       onRun: upsertRun,
       onItem: upsertItem,
       onApprovalRequested: upsertApproval,
@@ -356,16 +407,10 @@ export const store = {
     try {
       const threads = await agentsApi.listThreads();
       const activeThreadId = state.activeThreadId;
-      const latest = [...threads]
-        .filter(
-          (thread) =>
-            thread.projectId === state.activeProjectId && !thread.archivedAt,
-        )
-        .sort((a, b) => {
-          const aKey = a.lastVisitedAt ?? a.updatedAt;
-          const bKey = b.lastVisitedAt ?? b.updatedAt;
-          return bKey.localeCompare(aKey);
-        })[0];
+      const latest = latestThreadIn(threads, state.activeProjectId);
+      const activeMissing =
+        activeThreadId !== null &&
+        !threads.some((thread) => thread.id === activeThreadId);
       setState({
         threads: threads.map((thread) => {
           const previous = state.threads.find((entry) => entry.id === thread.id);
@@ -379,10 +424,9 @@ export const store = {
           return { ...thread, subagents: [...merged.values()] };
         }),
         activeThreadId:
-          activeThreadId && threads.some((thread) => thread.id === activeThreadId)
-            ? activeThreadId
-            : (latest?.id ?? null),
+          activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null),
       });
+      if (activeMissing) leaveMissingThread(activeThreadId, latest?.id ?? null);
       const activeProject = state.projects.find(
         (project) => project.id === state.activeProjectId,
       );
@@ -496,6 +540,8 @@ export const store = {
     });
     try {
       const detail = await agentsApi.openThread(threadId);
+      // A newer open, delete, or switch won the race; drop this response.
+      if (state.activeThreadId !== threadId) return;
       setState({
         detail,
         error: "",
@@ -510,7 +556,7 @@ export const store = {
       });
       void store.ensureModels(detail.thread.providerInstanceId);
     } catch (error) {
-      fail(error);
+      if (state.activeThreadId === threadId) fail(error);
     }
   },
   async openSubagent(subagentId: string) {
@@ -600,19 +646,15 @@ export const store = {
     }
   },
   async deleteThread(threadId: string) {
+    pendingDeletes.add(threadId);
     try {
       await agentsApi.deleteThread(threadId);
-      if (state.activeThreadId === threadId) {
-        setState({
-          activeThreadId: null,
-          activeSubagentId: null,
-          detail: null,
-          subagentDetail: null,
-        });
-      }
+      removeThread({ threadId });
       await store.refreshThreads();
     } catch (error) {
       fail(error);
+    } finally {
+      pendingDeletes.delete(threadId);
     }
   },
   async startProvider(providerId?: string) {
