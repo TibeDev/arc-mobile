@@ -16,28 +16,29 @@ function promptKind(prompt: AgentQuestionPrompt) {
   return "text";
 }
 
-function initialAnswers(question: AgentQuestion): Record<string, AnswerValue> {
-  const answers: Record<string, AnswerValue> = {};
+function initialAnswers(question: AgentQuestion) {
+  const answers = new Map<string, AnswerValue>();
   for (const prompt of question.questions) {
     const value = prompt.defaultValue;
     if (value === undefined || value === null) continue;
     const kind = promptKind(prompt);
     if (kind === "boolean" && typeof value === "boolean") {
-      answers[prompt.id] = value;
+      answers.set(prompt.id, value);
     } else if (
       kind === "number" &&
       (typeof value === "number" || typeof value === "string")
     ) {
-      answers[prompt.id] = value;
+      answers.set(prompt.id, value);
     } else if (kind === "multiselect" && Array.isArray(value)) {
-      answers[prompt.id] = value.filter(
-        (entry): entry is string => typeof entry === "string",
+      answers.set(
+        prompt.id,
+        value.filter((entry): entry is string => typeof entry === "string"),
       );
     } else if (typeof value === "string") {
-      answers[prompt.id] = value;
+      answers.set(prompt.id, value);
     }
   }
-  return answers;
+  return Object.fromEntries(answers);
 }
 
 function empty(value: AnswerValue | undefined): boolean {
@@ -152,7 +153,7 @@ export default function AgentQuestionCard({
       const value = answers[prompt.id];
       if (empty(value)) continue;
       payload[prompt.id] =
-        promptKind(prompt) === "number" ? Number(value) : (value as AnswerValue);
+        promptKind(prompt) === "number" ? Number(value) : value;
     }
     onRespond(payload);
   };

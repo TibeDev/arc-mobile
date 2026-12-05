@@ -109,7 +109,7 @@ export default function AgentConversation({
   useEffect(() => {
     if (!busy) setHandoffActive(false);
   }, [busy]);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!busy) return;
     setNow(Date.now());
@@ -122,7 +122,7 @@ export default function AgentConversation({
         Math.floor((now - Date.parse(activeRun.startedAt)) / 1000),
       )
     : 0;
-  const lastItem = detail.items[detail.items.length - 1];
+  const lastItem = detail.items.at(-1);
   const activity = handoffActive
     ? "Handing over context"
     : lastItem?.kind === "tool" && lastItem.status === "running"

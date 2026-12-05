@@ -11,6 +11,7 @@ import { ensureProjectTrusted } from "../../lib/agents/trust";
 import type { OpenInEditor } from "../../lib/agents/types";
 import { useAgentsStore } from "../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../lib/dialog";
+import { errorMessage } from "../../lib/errors";
 import { Button, IconButton } from "../../ui";
 import AddProjectDialog from "./AddProjectDialog";
 import AgentConversation from "./AgentConversation";
@@ -217,7 +218,7 @@ export default function AgentsWorkspace({
     try {
       await agentsApi.openProjectInEditor(path, editor);
     } catch (cause) {
-      store.setError(cause instanceof Error ? cause.message : String(cause));
+      store.setError(errorMessage(cause));
     }
   };
 

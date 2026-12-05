@@ -185,7 +185,7 @@ export type AgentThreadDetail = {
   items: AgentItem[];
   approvals: AgentApproval[];
   questions: AgentQuestion[];
-  subagents: AgentSubagent[];
+  subagents: AgentSubagentSummary[];
 };
 
 export type AgentModel = {

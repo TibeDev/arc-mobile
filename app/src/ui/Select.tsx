@@ -243,6 +243,7 @@ export default function Select({
       </button>
       {open && createPortal(
         <div
+          tabIndex={0}
           ref={menuRef}
           className="arc-select-menu"
           id={listId}
