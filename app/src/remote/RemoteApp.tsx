@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleDot, FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import IssuesPanel from "../components/IssuesPanel";
+import type { IssuesHost } from "../components/IssuesPanel";
 import { showArcDialog } from "../lib/dialog";
 import { errorMessage } from "../lib/errors";
 import { basename } from "../lib/paths";
@@ -44,7 +45,6 @@ export default function RemoteApp({
   const [tab, setTab] = useState<"files" | "agents" | "issues" | "settings">(
     "agents",
   );
-  const [issueChatSeed, setIssueChatSeed] = useState<IssueChatSeed | null>(null);
   const [connection, setConnection] = useState<"open" | "closed">("open");
   const [sidebarWidth, setSidebarWidth] = useState(260);
   const [sidebarHidden, setSidebarHidden] = useState(true);
@@ -253,7 +253,7 @@ export default function RemoteApp({
     setSidebarHidden(true);
   };
 
-  const agentsHost = {
+  const agentsHost: IssuesHost = {
     openExternalUrl: (url: string) => {
       window.open(url, "_blank", "noopener,noreferrer");
     },
@@ -271,7 +271,7 @@ export default function RemoteApp({
   };
 
   const startIssueChat = (seed: IssueChatSeed) => {
-    setIssueChatSeed(seed);
+    store.queueChatSeed(seed);
     showAgents();
   };
 
@@ -404,8 +404,7 @@ export default function RemoteApp({
           <IssuesPanel
             workspace={session.workspace ?? ""}
             onStartChat={startIssueChat}
-            openExternal={agentsHost.openExternalUrl}
-            cloneProject={agentsHost.cloneProject}
+            host={agentsHost}
           />
         ) : tab === "settings" ? (
           <section className="remote-settings remote-settings-page">
@@ -521,8 +520,6 @@ export default function RemoteApp({
             showSidebarToggle={false}
             stopProviderOnUnmount={false}
             addProjectMode="path"
-            issueChatSeed={issueChatSeed}
-            onIssueChatSeedHandled={() => setIssueChatSeed(null)}
           />
         )}
       </main>

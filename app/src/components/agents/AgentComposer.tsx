@@ -159,7 +159,7 @@ export default function AgentComposer({
   providerRunning,
   contextUsage,
   contextWindow,
-  initialText,
+  seedText = null,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
@@ -178,7 +178,7 @@ export default function AgentComposer({
   providerRunning: boolean;
   contextUsage?: AgentContextUsage;
   contextWindow?: number;
-  initialText?: string;
+  seedText?: { id: number; text: string } | null;
 }) {
   const [value, setValue] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -187,7 +187,7 @@ export default function AgentComposer({
   const attachmentsRef = useRef<Attachment[]>([]);
   const pendingSelectionRef = useRef<Range | null>(null);
   const skipBeforeInputRef = useRef(false);
-  const appliedInitialTextRef = useRef(false);
+  const appliedSeedIdRef = useRef<number | null>(null);
   const hasTauri = false;
 
   const hints = useMemo(() => {
@@ -446,13 +446,13 @@ export default function AgentComposer({
   };
 
   useEffect(() => {
-    if (appliedInitialTextRef.current || initialText === undefined) return;
-    appliedInitialTextRef.current = true;
+    if (!seedText || appliedSeedIdRef.current === seedText.id) return;
+    appliedSeedIdRef.current = seedText.id;
     const existing = editorRef.current?.innerText.trim() ?? "";
     replaceEditorText(
-      existing ? `${existing}\n\n${initialText}` : initialText,
+      existing ? `${existing}\n\n${seedText.text}` : seedText.text,
     );
-  }, [initialText]);
+  }, [seedText]);
 
   const pickFiles = async () => undefined;
 

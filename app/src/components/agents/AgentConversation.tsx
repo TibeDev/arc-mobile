@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button, IconButton } from "../../ui";
 import { showArcDialog } from "../../lib/dialog";
@@ -9,6 +9,7 @@ import type {
   AgentProviderInstance,
   AgentSubagentDetail,
   AgentThreadDetail,
+  ComposerSeed,
   OpenInEditor,
   ProviderCommand,
   ProviderSkill,
@@ -50,9 +51,7 @@ export default function AgentConversation({
   dirtyPaths,
   confirmDirtyFiles,
   onSaveAllDirty,
-  initialText,
-  autoSend = false,
-  onSeedApplied,
+  seed = null,
 }: {
   detail: AgentThreadDetail;
   subagentDetail: AgentSubagentDetail | null;
@@ -76,9 +75,7 @@ export default function AgentConversation({
   dirtyPaths: string[];
   confirmDirtyFiles: boolean;
   onSaveAllDirty: () => Promise<boolean>;
-  initialText?: string;
-  autoSend?: boolean;
-  onSeedApplied?: () => void;
+  seed?: ComposerSeed | null;
 }) {
   const thread = detail.thread;
   const [providerId, setProviderId] = useState(thread.providerInstanceId);
@@ -214,17 +211,19 @@ export default function AgentConversation({
     }
   };
 
-  const appliedSeedRef = useRef(false);
-  const sendRef = useRef(send);
-  useEffect(() => {
-    sendRef.current = send;
+  const [composerInsert, setComposerInsert] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const applySeed = useEffectEvent((next: ComposerSeed) => {
+    if (next.autoSend) void send(next.text);
+    else setComposerInsert({ id: next.id, text: next.text });
   });
   useEffect(() => {
-    if (appliedSeedRef.current || initialText === undefined) return;
-    appliedSeedRef.current = true;
-    onSeedApplied?.();
-    if (autoSend) void sendRef.current(initialText);
-  }, [autoSend, initialText, onSeedApplied]);
+    if (seed?.threadId !== thread.id) return;
+    const next = store.takeComposerSeed(thread.id);
+    if (next) applySeed(next);
+  }, [seed, thread.id]);
 
   return (
     <section className="agents-conversation" aria-label="Conversation">
@@ -290,7 +289,7 @@ export default function AgentConversation({
             </div>
           ) : null}
       <AgentComposer
-        initialText={initialText}
+        seedText={composerInsert}
         onSend={(text) => void send(text)}
         onStop={() => void store.interrupt(thread.id)}
         busy={busy}

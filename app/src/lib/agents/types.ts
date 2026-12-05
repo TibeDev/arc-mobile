@@ -228,3 +228,10 @@ export type IssueChatSeed = {
   prompt: string;
   autoSend: boolean;
 };
+
+export type ComposerSeed = {
+  id: number;
+  threadId: string;
+  text: string;
+  autoSend: boolean;
+};
