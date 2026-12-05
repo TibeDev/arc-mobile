@@ -13,6 +13,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { listen } from "../../lib/transport";
+import { basename, extensionOf, parentPath } from "../../lib/paths";
+import { errorMessage } from "../../lib/errors";
 import { registerBackHandler } from "../../lib/back";
 import { apiUrl, authHeaders } from "../../connection";
 
@@ -32,30 +34,25 @@ type OpenedFile = {
   error: string;
 };
 
-const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"];
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif"]);
 
 function isImagePath(path: string) {
-  const extension = path.split(".").pop()?.toLowerCase() ?? "";
-  return IMAGE_EXTENSIONS.includes(extension);
+  return IMAGE_EXTENSIONS.has(extensionOf(path));
 }
 
-function parentPath(path: string): string {
-  return path.split("/").slice(0, -1).join("/");
-}
-
-const CODE_EXTENSIONS = [
+const CODE_EXTENSIONS = new Set([
   "ts", "tsx", "js", "jsx", "json", "css", "html", "md", "py", "rs", "go",
   "java", "c", "cpp", "h", "sh", "toml", "yml", "yaml", "xml", "sql",
-];
-const TEXT_EXTENSIONS = ["txt", "log", "csv", "env", "ini", "conf"];
-const ARCHIVE_EXTENSIONS = ["zip", "tar", "gz", "bz2", "xz", "7z", "rar"];
+]);
+const TEXT_EXTENSIONS = new Set(["txt", "log", "csv", "env", "ini", "conf"]);
+const ARCHIVE_EXTENSIONS = new Set(["zip", "tar", "gz", "bz2", "xz", "7z", "rar"]);
 
 function FileIcon({ path }: { path: string }) {
-  const extension = path.split(".").pop()?.toLowerCase() ?? "";
+  const extension = extensionOf(path);
   if (isImagePath(path)) return <FileImage size={17} />;
-  if (CODE_EXTENSIONS.includes(extension)) return <FileCode size={17} />;
-  if (TEXT_EXTENSIONS.includes(extension)) return <FileText size={17} />;
-  if (ARCHIVE_EXTENSIONS.includes(extension)) return <FileArchive size={17} />;
+  if (CODE_EXTENSIONS.has(extension)) return <FileCode size={17} />;
+  if (TEXT_EXTENSIONS.has(extension)) return <FileText size={17} />;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return <FileArchive size={17} />;
   return <File size={17} />;
 }
 
@@ -77,7 +74,7 @@ function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = name.split(/[\\/]/).pop() || "file";
+  anchor.download = basename(name) || "file";
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
@@ -94,14 +91,10 @@ const HASH_COMMENT_EXTENSIONS = new Set([
 ]);
 const SKIP_HIGHLIGHT_EXTENSIONS = new Set(["md", "mdx", "txt", "log", "csv"]);
 
-function extensionOf(path: string) {
-  return path.split(".").pop()?.toLowerCase() ?? "";
-}
-
 function syntaxHighlight(path: string) {
   const extension = extensionOf(path);
   if (SKIP_HIGHLIGHT_EXTENSIONS.has(extension)) return [];
-  if (!CODE_EXTENSIONS.includes(extension) && !HASH_COMMENT_EXTENSIONS.has(extension)) {
+  if (!CODE_EXTENSIONS.has(extension) && !HASH_COMMENT_EXTENSIONS.has(extension)) {
     return [];
   }
   const hashComments = HASH_COMMENT_EXTENSIONS.has(extension);
@@ -187,9 +180,11 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
   const [loading, setLoading] = useState(false);
   const [opened, setOpened] = useState<OpenedFile | null>(null);
   const pathRef = useRef(path);
-  pathRef.current = path;
   const openedRef = useRef(opened);
-  openedRef.current = opened;
+  useEffect(() => {
+    pathRef.current = path;
+    openedRef.current = opened;
+  }, [path, opened]);
 
   const loadTree = async (target: string) => {
     setLoading(true);
@@ -204,7 +199,7 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
       setError("");
     } catch (cause) {
       setEntries([]);
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -251,7 +246,7 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
         mime: "",
         text: "",
         imageUrl: "",
-        error: cause instanceof Error ? cause.message : String(cause),
+        error: errorMessage(cause),
       });
     }
   };
@@ -262,7 +257,7 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
       if (!response.ok) throw new Error((await response.text()) || "Download failed.");
       downloadBlob(await response.blob(), file);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause));
     }
   };
 
@@ -322,7 +317,7 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
     );
   }
 
-  const workspaceName = workspace.split(/[\\/]/).filter(Boolean).pop() ?? workspace;
+  const workspaceName = basename(workspace) || workspace;
   const segments = path.split("/").filter(Boolean);
 
   if (opened) {
@@ -372,7 +367,7 @@ export default function FileBrowser({ workspace }: { workspace: string | null })
   const shownSegments = segments.length > 2 ? segments.slice(-2) : segments;
   const hiddenCount = segments.length - shownSegments.length;
   const currentFolder =
-    segments[segments.length - 1] || workspaceName;
+    segments.at(-1) || workspaceName;
 
   return (
     <div className="remote-files">

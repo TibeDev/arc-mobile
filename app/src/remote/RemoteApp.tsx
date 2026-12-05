@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
 import { showArcDialog } from "../lib/dialog";
+import { errorMessage } from "../lib/errors";
+import { basename } from "../lib/paths";
 import { registerBackHandler } from "../lib/back";
 import { store } from "../lib/agents/store";
 import { useAgentsStore } from "../lib/agents/useAgentsStore";
@@ -18,6 +20,8 @@ import {
   watchAgentNotifications,
 } from "../lib/agentNotifications";
 import FileBrowser from "./files/FileBrowser";
+
+const focusOnMount = (node: HTMLInputElement | null) => node?.focus();
 
 export default function RemoteApp({
   initialSession,
@@ -124,20 +128,14 @@ export default function RemoteApp({
     if (connection === "closed") wasClosed.current = true;
     if (connection === "open" && wasClosed.current) {
       wasClosed.current = false;
-      void store.refreshProjects();
-      void store.refreshThreads();
-      const active = store.getSnapshot().activeThreadId;
-      if (active) void store.openThread(active);
+      void store.resync();
     }
   }, [connection]);
 
   useEffect(() => {
     let dispose: (() => void) | undefined;
     void listen("remote://reconnected", () => {
-      void store.refreshProjects();
-      void store.refreshThreads();
-      const active = store.getSnapshot().activeThreadId;
-      if (active) void store.openThread(active);
+      void store.resync();
     }).then((next) => {
       dispose = next;
     });
@@ -177,7 +175,7 @@ export default function RemoteApp({
       await enableAgentNotifications();
       setNotificationEnabled(true);
     } catch (cause) {
-      setNotificationError(cause instanceof Error ? cause.message : String(cause));
+      setNotificationError(errorMessage(cause));
     } finally {
       setNotificationBusy(false);
     }
@@ -220,8 +218,7 @@ export default function RemoteApp({
   const activeThread = state.threads.find(
     (thread) => thread.id === state.activeThreadId,
   );
-  const workspaceName =
-    session.workspace?.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  const workspaceName = basename(session.workspace ?? "");
   const title =
     tab === "settings"
       ? "Settings"
@@ -330,8 +327,8 @@ export default function RemoteApp({
         <div className="remote-topbar-text">
           {renaming && activeThread ? (
             <input
+              ref={focusOnMount}
               className="remote-topbar-rename"
-              autoFocus
               value={renameValue}
               aria-label="Chat name"
               enterKeyHint="done"

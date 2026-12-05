@@ -6,4 +6,6 @@ import "./styles/controls.css";
 import "./styles/pluginExtensions.css";
 import "./App.css";
 
-createRoot(document.getElementById("root")!).render(<App />);
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("Missing #root element.");
+createRoot(rootElement).render(<App />);
