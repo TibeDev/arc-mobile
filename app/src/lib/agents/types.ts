@@ -222,3 +222,16 @@ export type ProviderStatus = {
   activeRuns: number;
   startedAt?: string;
 };
+
+export type IssueChatSeed = {
+  projectId: string;
+  prompt: string;
+  autoSend: boolean;
+};
+
+export type ComposerSeed = {
+  id: number;
+  threadId: string;
+  text: string;
+  autoSend: boolean;
+};
