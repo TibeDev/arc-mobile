@@ -57,6 +57,12 @@ Run from Xcode. Check `app/capacitor.config.ts` before changing the app ID or di
 
 Arc can alert you when a chat finishes on the paired Arc host. Enable "Agent notifications" in Settings. The app posts a local notification when a run completes or fails while Arc is in the background but still running. These alerts use the app's existing connection, so no Firebase, APNs, or relay is required. Once the OS suspends or closes the app (iOS does this quickly), no alerts arrive until you reopen it. This works on Android and iOS.
 
+## Dictation
+
+When speech to text is turned on in Arc on the desktop and a model is installed, the chat composer shows a mic button. Tap it to record and tap again to stop. The clip is recorded as AAC (m4a), sent to the desktop over the existing connection, and transcribed there with the desktop's model; text is inserted once, after you stop. There is no live preview on mobile.
+
+The recorder writes the clip to the app's private cache. Arc Mobile deletes it right after reading it. If the app is killed mid-recording, the file stays until the OS clears the cache. Android asks for microphone permission on first use.
+
 ## Releases
 
 `.github/workflows/release.yml` builds Android and iOS and publishes a GitHub release.
