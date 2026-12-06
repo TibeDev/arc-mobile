@@ -19,6 +19,14 @@ export type Bootstrap = {
   providers: { id: string }[];
   threads: unknown[];
   providerStatus: { instanceId: string; running: boolean } | null;
+  speechToText?: {
+    enabled: boolean;
+    modelId: string;
+    modelName: string;
+    activation: "push-to-talk" | "toggle";
+    live: boolean;
+    installed: boolean;
+  };
 };
 
 export type SavedEnvironment = {

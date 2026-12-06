@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleDot, FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
 import AgentsWorkspace from "../components/agents/AgentsWorkspace";
+import { createMobileSpeechAdapter, SpeechToTextProvider } from "../components/agents/speech";
 import IssuesPanel from "../components/IssuesPanel";
 import type { IssuesHost } from "../components/IssuesPanel";
 import { showArcDialog } from "../lib/dialog";
@@ -42,6 +43,11 @@ export default function RemoteApp({
   onDisconnect: () => void;
 }) {
   const session = initialSession;
+  const speechEnabled = session.speechToText?.enabled === true;
+  const speechAdapter = useMemo(
+    () => (speechEnabled ? createMobileSpeechAdapter() : undefined),
+    [speechEnabled],
+  );
   const [tab, setTab] = useState<"files" | "agents" | "issues" | "settings">(
     "agents",
   );
@@ -502,25 +508,27 @@ export default function RemoteApp({
             </button>
           </section>
         ) : (
-          <AgentsWorkspace
-            editorWorkspace={session.workspace ?? ""}
-            editorDirtyPaths={[]}
-            confirmDirtyFiles={false}
-            onSaveAllDirty={async () => true}
-            enabledProviderIds={enabledProviderIds}
-            sidebarWidth={sidebarWidth}
-            sidebarHidden={sidebarHidden}
-            onSidebarWidthChange={setSidebarWidth}
-            onSidebarHiddenChange={setSidebarHidden}
-            onOpenProjectInEditor={() => undefined}
-            openInEditor={openInEditor}
-            onOpenInEditorChange={setOpenInEditor}
-            allowOpenInEditor={false}
-            allowWorktreeOpen={false}
-            showSidebarToggle={false}
-            stopProviderOnUnmount={false}
-            addProjectMode="path"
-          />
+          <SpeechToTextProvider value={speechAdapter}>
+            <AgentsWorkspace
+              editorWorkspace={session.workspace ?? ""}
+              editorDirtyPaths={[]}
+              confirmDirtyFiles={false}
+              onSaveAllDirty={async () => true}
+              enabledProviderIds={enabledProviderIds}
+              sidebarWidth={sidebarWidth}
+              sidebarHidden={sidebarHidden}
+              onSidebarWidthChange={setSidebarWidth}
+              onSidebarHiddenChange={setSidebarHidden}
+              onOpenProjectInEditor={() => undefined}
+              openInEditor={openInEditor}
+              onOpenInEditorChange={setOpenInEditor}
+              allowOpenInEditor={false}
+              allowWorktreeOpen={false}
+              showSidebarToggle={false}
+              stopProviderOnUnmount={false}
+              addProjectMode="path"
+            />
+          </SpeechToTextProvider>
         )}
       </main>
       <nav className="remote-bottom-nav" aria-label="Arc navigation">

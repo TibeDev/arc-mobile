@@ -1218,6 +1218,52 @@
   color: var(--app-error, var(--app-error));
 }
 
+.agents-dictation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 32px;
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-lg);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-xl);
+  background: var(--app-raised);
+  color: var(--app-muted);
+  font-size: var(--font-md);
+  line-height: 1.4;
+}
+
+.agents-dictation.is-error {
+  color: var(--app-error);
+}
+
+.agents-dictation-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+  background: var(--app-error);
+}
+
+.agents-dictation-label {
+  flex: 0 0 auto;
+}
+
+.agents-dictation-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--app-text);
+  overflow-wrap: anywhere;
+}
+
+.agents-dictation.is-error .agents-dictation-text {
+  color: inherit;
+}
+
+.icon-button.agents-composer-mic.is-active {
+  color: var(--app-error);
+}
+
 .agents-composer-toolbar {
   display: flex;
   align-items: center;
