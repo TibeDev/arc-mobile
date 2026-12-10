@@ -233,7 +233,6 @@ textarea:focus-visible,
   gap: 2px;
   padding: 6px 8px calc(6px + var(--sab));
   border-top: 1px solid var(--app-border);
-  background: var(--app-canvas);
   background: color-mix(in srgb, var(--app-canvas) 88%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   backdrop-filter: blur(16px) saturate(1.2);
