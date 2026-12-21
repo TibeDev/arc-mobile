@@ -46,6 +46,40 @@ function ToolItem({ item }: { item: AgentItem }) {
   );
 }
 
+function activityLabel(items: AgentItem[]): string {
+  const tools = items.filter((item) => item.kind === "tool");
+  const reasoning = items.some((item) => Boolean(item.reasoning));
+  if (tools.some((item) => (item.status ?? "running") === "running")) {
+    return "Working";
+  }
+  const toolText =
+    tools.length === 0
+      ? ""
+      : `${tools.length} tool${tools.length === 1 ? "" : "s"}`;
+  if (reasoning && toolText) return `Reasoning + ${toolText}`;
+  if (reasoning) return "Reasoning";
+  return toolText || "Activity";
+}
+
+function ActivityGroup({ items }: { items: AgentItem[] }) {
+  return (
+    <details className="agents-activity-group">
+      <summary>{activityLabel(items)}</summary>
+      <div className="agents-activity-group-body">
+        {items.map((item) =>
+          item.kind === "tool" ? (
+            <ToolItem key={item.id} item={item} />
+          ) : (
+            <p key={item.id} className="agents-activity-group-reasoning">
+              {item.reasoning}
+            </p>
+          ),
+        )}
+      </div>
+    </details>
+  );
+}
+
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -82,12 +116,6 @@ function ItemView({ item }: { item: AgentItem }) {
   if (item.kind === "assistant") {
     return (
       <article className="agents-message agents-message-assistant">
-        {item.reasoning ? (
-          <details className="agents-reasoning">
-            <summary>Reasoning</summary>
-            <p>{item.reasoning}</p>
-          </details>
-        ) : null}
         {item.text ? <AgentMarkdown text={item.text} /> : null}
         {item.text ? (
           <div className="agents-message-actions">
@@ -157,6 +185,55 @@ export default function AgentTranscript({
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const hidden = Math.max(0, combined.length - 500);
   const visible = hidden ? combined.slice(hidden) : combined;
+  type TranscriptEntry =
+    | { kind: "item"; key: string; item: AgentItem }
+    | { kind: "question"; key: string; question: AgentQuestion }
+    | { kind: "activity"; key: string; items: AgentItem[] };
+  const entries: TranscriptEntry[] = [];
+  let group: AgentItem[] = [];
+  let groupKey = "";
+  const flushGroup = () => {
+    if (!group.length) return;
+    entries.push({ kind: "activity", key: groupKey, items: group });
+    group = [];
+  };
+  for (const entry of visible) {
+    if ("question" in entry) {
+      flushGroup();
+      entries.push({
+        kind: "question",
+        key: entry.key,
+        question: entry.question,
+      });
+      continue;
+    }
+    const { item } = entry;
+    if (item.kind === "tool") {
+      if (!group.length) groupKey = `activity:${entry.key}`;
+      group.push(item);
+      continue;
+    }
+    if (item.kind === "assistant") {
+      if (item.reasoning) {
+        if (!group.length) groupKey = `activity:${entry.key}`;
+        group.push(item);
+      }
+      const body =
+        item.text && item.text !== item.reasoning ? item.text : undefined;
+      if (body) {
+        flushGroup();
+        entries.push({
+          kind: "item",
+          key: entry.key,
+          item: { ...item, text: body, reasoning: undefined },
+        });
+      }
+      continue;
+    }
+    flushGroup();
+    entries.push({ kind: "item", key: entry.key, item });
+  }
+  flushGroup();
   return (
     <div
       className="agents-transcript"
@@ -169,18 +246,22 @@ export default function AgentTranscript({
           {hidden} earlier items are kept on disk.
         </p>
       ) : null}
-      {visible.map((entry) =>
-        "item" in entry ? (
-          <ItemView key={entry.key} item={entry.item} />
-        ) : (
-          <AgentQuestionCard
-            key={entry.key}
-            question={entry.question}
-            onRespond={() => undefined}
-            onReject={() => undefined}
-          />
-        ),
-      )}
+      {entries.map((entry) => {
+        if (entry.kind === "activity") {
+          return <ActivityGroup key={entry.key} items={entry.items} />;
+        }
+        if (entry.kind === "question") {
+          return (
+            <AgentQuestionCard
+              key={entry.key}
+              question={entry.question}
+              onRespond={() => undefined}
+              onReject={() => undefined}
+            />
+          );
+        }
+        return <ItemView key={entry.key} item={entry.item} />;
+      })}
       {activity ? (
         <div className="agents-activity" role="status">
           <AgentStatusDot status={activity.status} />

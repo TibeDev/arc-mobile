@@ -755,6 +755,32 @@
   cursor: pointer;
 }
 
+.agents-activity-group {
+  margin-bottom: 8px;
+  font-size: var(--font-md);
+}
+
+.agents-activity-group summary {
+  cursor: pointer;
+  color: var(--app-muted);
+}
+
+.agents-activity-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding-left: var(--space-sm);
+  border-left: 2px solid var(--app-border);
+}
+
+.agents-activity-group-reasoning {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--app-muted);
+}
+
 .agents-tool {
   border: 1px solid var(--app-border);
   border-radius: var(--radius-md, 5px);
