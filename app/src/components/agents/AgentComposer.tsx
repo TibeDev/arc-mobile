@@ -287,6 +287,26 @@ export default function AgentComposer({
   const speech = useSpeechToText(speechAdapter, insertDictation);
   const dictating =
     speech.state.phase === "starting" || speech.state.phase === "recording";
+  const dictationActive = speech.state.phase !== "idle";
+  useEffect(() => {
+    document.body.classList.toggle("dictation-active", dictationActive);
+    return () => {
+      document.body.classList.remove("dictation-active");
+    };
+  }, [dictationActive]);
+  useEffect(() => {
+    if (!dictationActive) {
+      document.documentElement.style.removeProperty("--dictation-level");
+      return;
+    }
+    document.documentElement.style.setProperty(
+      "--dictation-level",
+      speech.state.level.toFixed(3),
+    );
+    return () => {
+      document.documentElement.style.removeProperty("--dictation-level");
+    };
+  }, [dictationActive, speech.state.level]);
 
   const startDictation = () => {
     dictationRangeRef.current = currentRange()?.cloneRange() ?? null;
@@ -606,24 +626,11 @@ export default function AgentComposer({
             <X size={14} />
           </IconButton>
         </div>
-      ) : speechAdapter && speech.state.phase !== "idle" ? (
-        <div className="agents-dictation">
-          <span className="agents-dictation-dot" aria-hidden="true" />
-          <span className="agents-dictation-label" role="status">
-            {speech.state.phase === "stopping" ? "Transcribing" : "Listening"}
-          </span>
-          <span className="agents-dictation-text">{dictationPreview}</span>
-          {dictating && (
-            <IconButton
-              size="sm"
-              label="Cancel dictation"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => void speech.cancel()}
-            >
-              <X size={14} />
-            </IconButton>
-          )}
-        </div>
+      ) : speechAdapter && dictationActive ? (
+        <span className="agents-dictation-status" role="status">
+          {speech.state.phase === "stopping" ? "Transcribing" : "Listening"}
+          {dictationPreview ? ` ${dictationPreview}` : ""}
+        </span>
       ) : null}
       <div
         ref={boxRef}

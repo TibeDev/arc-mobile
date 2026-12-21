@@ -45,12 +45,44 @@ function blobToBase64(blob: Blob): Promise<string> {
 export function createMobileSpeechAdapter(): SpeechToTextAdapter {
   let recording = false;
   let errors: PluginListenerHandle | null = null;
+  let meter: number | null = null;
+  let metering = false;
 
   const finishRecording = async () => {
     recording = false;
+    stopMeter();
     const listener = errors;
     errors = null;
     await listener?.remove();
+  };
+
+  const stopMeter = () => {
+    if (meter !== null) {
+      window.clearInterval(meter);
+      meter = null;
+    }
+    metering = false;
+  };
+
+  const startMeter = (emit: (level: number) => void) => {
+    stopMeter();
+    let smooth = 0;
+    meter = window.setInterval(() => {
+      if (metering) return;
+      metering = true;
+      void CapacitorAudioRecorder.getCurrentAmplitude()
+        .then((result) => {
+          const value = Number.isFinite(result.value)
+            ? Math.max(0, Math.min(1, result.value))
+            : 0;
+          smooth = Math.max(value, smooth * 0.52);
+          emit(smooth);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          metering = false;
+        });
+    }, 65);
   };
 
   return {
@@ -78,6 +110,7 @@ export function createMobileSpeechAdapter(): SpeechToTextAdapter {
         throw error;
       }
       recording = true;
+      startMeter((level) => onEvent({ kind: "level", level }));
     },
     stop: async () => {
       if (!recording) return "";
