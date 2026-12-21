@@ -30,7 +30,18 @@ export default function AgentModelPicker({
     (model) => `${model.providerID}/${model.modelID}` === modelKey,
   );
   const provider = providers.find((entry) => entry.id === providerId);
-  const fallbackName = modelKey ? modelKey.split("/").pop() : "";
+  const terminal = provider?.kind === "terminal";
+  const protocolProviders = providers.filter(
+    (entry) => entry.kind !== "terminal",
+  );
+  const terminalProviders = providers.filter(
+    (entry) => entry.kind === "terminal",
+  );
+  const fallbackName = terminal
+    ? provider.label
+    : modelKey
+      ? modelKey.split("/").pop()
+      : "";
   const filtered = models.filter((model) =>
     `${model.name} ${model.providerName}`
       .toLowerCase()
@@ -80,45 +91,53 @@ export default function AgentModelPicker({
           style={maxHeight ? { maxHeight } : undefined}
         >
           <div className="agents-model-popover-main">
-            <label className="agents-model-search">
-              <Search size={14} />
-              <Input
-                autoFocus
-                type="text"
-                value={query}
-                placeholder="Search models..."
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <div className="agents-model-popover-list">
-              {filtered.map((model) => {
-                const key = `${model.providerID}/${model.modelID}`;
-                const active = key === modelKey;
-                return (
-                  <button
-                    type="button"
-                    key={key}
-                    className={`agents-model-option${active ? " selected" : ""}`}
-                    onClick={() => choose(key)}
-                  >
-                    <span>
-                      {model.name}
-                      <small>{model.providerName}</small>
-                    </span>
-                    {active ? <Check size={15} /> : null}
-                  </button>
-                );
-              })}
-              {filtered.length === 0 ? (
-                <p className="agents-model-empty">
-                  {providerRunning ? "No models found." : "Loading models..."}
-                </p>
-              ) : null}
-            </div>
+            {terminal ? (
+              <p className="agents-model-empty">
+                {provider.label} picks its model in its own terminal.
+              </p>
+            ) : (
+              <>
+                <label className="agents-model-search">
+                  <Search size={14} />
+                  <Input
+                    autoFocus
+                    type="text"
+                    value={query}
+                    placeholder="Search models..."
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+                <div className="agents-model-popover-list">
+                  {filtered.map((model) => {
+                    const key = `${model.providerID}/${model.modelID}`;
+                    const active = key === modelKey;
+                    return (
+                      <button
+                        type="button"
+                        key={key}
+                        className={`agents-model-option${active ? " selected" : ""}`}
+                        onClick={() => choose(key)}
+                      >
+                        <span>
+                          {model.name}
+                          <small>{model.providerName}</small>
+                        </span>
+                        {active ? <Check size={15} /> : null}
+                      </button>
+                    );
+                  })}
+                  {filtered.length === 0 ? (
+                    <p className="agents-model-empty">
+                      {providerRunning ? "No models found." : "Loading models..."}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            )}
           </div>
           <div className="agents-model-popover-providers">
             <h4>Provider</h4>
-            {providers.map((entry) => (
+            {protocolProviders.map((entry) => (
               <button
                 type="button"
                 key={entry.id}
@@ -135,6 +154,28 @@ export default function AgentModelPicker({
                 {entry.id === providerId ? <Check size={15} /> : null}
               </button>
             ))}
+            {terminalProviders.length ? (
+              <>
+                <h4>Terminal</h4>
+                {terminalProviders.map((entry) => (
+                  <button
+                    type="button"
+                    key={entry.id}
+                    className={entry.id === providerId ? "selected" : ""}
+                    onClick={() => {
+                      onProviderChange(entry.id);
+                      setQuery("");
+                    }}
+                  >
+                    <span>
+                      <ProviderIcon driver={entry.driver} size={15} />
+                      {entry.label}
+                    </span>
+                    {entry.id === providerId ? <Check size={15} /> : null}
+                  </button>
+                ))}
+              </>
+            ) : null}
           </div>
         </div>
       ) : null}

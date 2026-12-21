@@ -21,6 +21,7 @@ import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
+import AgentTerminalView from "./AgentTerminalView";
 
 
 function formatWorked(startedAt: string, endedAt: string): string {
@@ -103,6 +104,18 @@ export default function AgentConversation({
   const models = modelsByProvider[providerId] ?? [];
   const conversationModels = modelsByProvider[thread.providerInstanceId] ?? [];
   const providerChanged = providerId !== thread.providerInstanceId;
+  const selectedProvider = providers.find((entry) => entry.id === providerId);
+  const currentProvider = providers.find(
+    (entry) => entry.id === thread.providerInstanceId,
+  );
+  const terminalProvider =
+    selectedProvider?.kind === "terminal" ? selectedProvider : undefined;
+  const started = detail.items.length > 0;
+  const composerProviders = started
+    ? currentProvider?.kind === "terminal"
+      ? providers.filter((entry) => entry.id === thread.providerInstanceId)
+      : providers.filter((entry) => entry.kind !== "terminal")
+    : providers;
   const activeRun = [...detail.runs]
     .reverse()
     .find((run) =>
@@ -252,16 +265,35 @@ export default function AgentConversation({
         </>
       ) : (
         <>
-          <AgentTranscript
-            items={detail.items}
-            questions={detail.questions}
-            activity={
-              busy
-                ? { status: thread.uiStatus, elapsed, label: activity }
-                : undefined
-            }
-            workedFor={busy ? "" : workedFor}
-          />
+          {terminalProvider ? (
+            <div className="agents-terminal-conversation">
+              <div className="agents-terminal-transcript">
+                <AgentTranscript
+                  items={detail.items}
+                  questions={detail.questions}
+                />
+              </div>
+              <div className="agents-terminal-live">
+                <AgentTerminalView
+                  threadId={thread.id}
+                  provider={terminalProvider}
+                  cwd={thread.worktreePath ?? projectPath}
+                  enabled={thread.providerInstanceId === terminalProvider.id}
+                />
+              </div>
+            </div>
+          ) : (
+            <AgentTranscript
+              items={detail.items}
+              questions={detail.questions}
+              activity={
+                busy
+                  ? { status: thread.uiStatus, elapsed, label: activity }
+                  : undefined
+              }
+              workedFor={busy ? "" : workedFor}
+            />
+          )}
           {pending.length ? (
             <div className="agents-pending">
               {pending.map((entry) =>
@@ -295,7 +327,7 @@ export default function AgentConversation({
         busy={busy}
         commands={commands}
         skills={skills}
-        providers={providers}
+        providers={composerProviders}
         providerId={providerId}
         projectPath={projectPath}
         onProviderChange={(nextProviderId) => {
