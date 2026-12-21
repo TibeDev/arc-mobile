@@ -1,4 +1,5 @@
 import { agentsApi, subscribeAgents } from "./api";
+import { onTransportChange } from "../transport";
 import { errorMessage } from "../errors";
 import type {
   AgentApproval,
@@ -14,9 +15,9 @@ import type {
   AgentSubagent,
   AgentSubagentDetail,
   AgentSubagentSummary,
-  AgentThread,
   AgentThreadDetail,
   AgentThreadSummary,
+  AgentThreadUpdate,
   ComposerSeed,
   IssueChatSeed,
   ProviderCommand,
@@ -70,9 +71,31 @@ const initialState: AgentsState = {
 
 let state: AgentsState = initialState;
 let composerSeedId = 0;
+let syncGeneration = 0;
+let resyncPromise: Promise<void> | null = null;
+const pendingApprovalActions = new Set<string>();
+const pendingQuestionActions = new Set<string>();
+const approvalEventState = new Map<string, "pending" | "resolved">();
+const questionEventState = new Map<string, "pending" | "resolved">();
 
 const subscribers = new Set<() => void>();
 let listenersStarted: Promise<void> | null = null;
+let unsubscribeListeners: (() => void) | null = null;
+let listenerGeneration = 0;
+let wantListeners = false;
+let transportBound = false;
+
+function bindTransportChanges() {
+  if (transportBound) return;
+  transportBound = true;
+  onTransportChange(() => {
+    syncGeneration += 1;
+    resyncPromise = null;
+    if (!wantListeners) return;
+    detachListeners();
+    void startListeners().catch(() => undefined);
+  });
+}
 
 function setState(patch: Partial<AgentsState>) {
   state = { ...state, ...patch };
@@ -106,8 +129,56 @@ function fail(error: unknown) {
   setState({ error: message });
 }
 
-function upsertThread(thread: AgentThread) {
+function isMissingThreadError(error: unknown) {
+  return /(chat|thread) not found/i.test(errorMessage(error));
+}
+
+function pendingCounts(detail: AgentThreadDetail) {
+  return {
+    approvals: detail.approvals.filter((approval) => !approval.decision).length,
+    questions: detail.questions.filter((question) => question.status === "pending").length,
+  };
+}
+
+function detailPendingCounts(
+  threadId: string,
+  change?: (detail: AgentThreadDetail) => AgentThreadDetail,
+) {
+  const detail = state.detail?.thread.id === threadId ? state.detail : null;
+  return detail ? pendingCounts(change ? change(detail) : detail) : null;
+}
+
+function patchThreadCounts(
+  threadId: string,
+  patch: Partial<Pick<AgentThreadSummary, "pendingApprovals" | "pendingQuestions">>,
+): Partial<AgentsState> {
+  if (!state.threads.some((thread) => thread.id === threadId)) return {};
+  return {
+    threads: state.threads.map((thread) =>
+      thread.id === threadId ? { ...thread, ...patch } : thread,
+    ),
+  };
+}
+
+function adjustThreadPendingCount(
+  threadId: string,
+  key: "pendingApprovals" | "pendingQuestions",
+  delta: number,
+) {
+  const thread = state.threads.find((entry) => entry.id === threadId);
+  if (!thread) return {};
+  const value = Math.max(0, (thread[key] ?? 0) + delta);
+  return patchThreadCounts(
+    threadId,
+    key === "pendingApprovals"
+      ? { pendingApprovals: value }
+      : { pendingQuestions: value },
+  );
+}
+
+function upsertThread(thread: AgentThreadUpdate) {
   const existing = state.threads.find((entry) => entry.id === thread.id);
+  const loaded = detailPendingCounts(thread.id);
   const summary: AgentThreadSummary = {
     id: thread.id,
     projectId: thread.projectId,
@@ -124,6 +195,16 @@ function upsertThread(thread: AgentThread) {
       (state.detail?.thread.id === thread.id &&
         state.detail.items.some((item) => item.kind === "user")),
     subagents: existing?.subagents ?? [],
+    pendingApprovals:
+      thread.pendingApprovals ??
+      loaded?.approvals ??
+      existing?.pendingApprovals ??
+      0,
+    pendingQuestions:
+      thread.pendingQuestions ??
+      loaded?.questions ??
+      existing?.pendingQuestions ??
+      0,
   };
   const exists = state.threads.some((entry) => entry.id === thread.id);
   const threads = exists
@@ -207,24 +288,68 @@ function upsertSubagent(subagent: AgentSubagent) {
   });
 }
 
-function upsertApproval(approval: AgentApproval) {
-  if (state.detail?.thread.id !== approval.threadId) return;
-  setState({
-    detail: {
-      ...state.detail,
-      approvals: upsertById(state.detail.approvals, approval),
-    },
+function upsertApproval(approval: AgentApproval, requested: boolean) {
+  const previous = approvalEventState.get(approval.id);
+  let delta = 0;
+  if (requested) {
+    if (previous === undefined) {
+      approvalEventState.set(approval.id, "pending");
+      delta = 1;
+    }
+  } else if (previous !== "resolved") {
+    approvalEventState.set(approval.id, "resolved");
+    delta = -1;
+  }
+  const change = (detail: AgentThreadDetail) => ({
+    ...detail,
+    approvals: upsertById(detail.approvals, approval),
   });
+  const detail =
+    state.detail?.thread.id === approval.threadId ? change(state.detail) : state.detail;
+  const counts = detailPendingCounts(approval.threadId, change);
+  const threadPatch = counts
+    ? patchThreadCounts(approval.threadId, {
+        pendingApprovals: counts.approvals,
+        pendingQuestions: counts.questions,
+      })
+    : delta !== 0
+      ? adjustThreadPendingCount(approval.threadId, "pendingApprovals", delta)
+      : {};
+  if (detail !== state.detail || Object.keys(threadPatch).length) {
+    setState({ detail, ...threadPatch });
+  }
 }
 
-function upsertQuestion(question: AgentQuestion) {
-  if (state.detail?.thread.id !== question.threadId) return;
-  setState({
-    detail: {
-      ...state.detail,
-      questions: upsertById(state.detail.questions, question),
-    },
+function upsertQuestion(question: AgentQuestion, requested: boolean) {
+  const previous = questionEventState.get(question.id);
+  let delta = 0;
+  if (requested) {
+    if (previous === undefined) {
+      questionEventState.set(question.id, "pending");
+      delta = 1;
+    }
+  } else if (previous !== "resolved") {
+    questionEventState.set(question.id, "resolved");
+    delta = -1;
+  }
+  const change = (detail: AgentThreadDetail) => ({
+    ...detail,
+    questions: upsertById(detail.questions, question),
   });
+  const detail =
+    state.detail?.thread.id === question.threadId ? change(state.detail) : state.detail;
+  const counts = detailPendingCounts(question.threadId, change);
+  const threadPatch = counts
+    ? patchThreadCounts(question.threadId, {
+        pendingApprovals: counts.approvals,
+        pendingQuestions: counts.questions,
+      })
+    : delta !== 0
+      ? adjustThreadPendingCount(question.threadId, "pendingQuestions", delta)
+      : {};
+  if (detail !== state.detail || Object.keys(threadPatch).length) {
+    setState({ detail, ...threadPatch });
+  }
 }
 
 const DELETED_ELSEWHERE = "This chat was deleted on another device.";
@@ -253,9 +378,9 @@ function leaveMissingThread(threadId: string, next: string | null) {
   };
   if (notice) patch.error = notice;
   setState(patch);
-  if (!next) return;
+  if (!next) return Promise.resolve();
   // openThread clears the error on success, so show the notice again after it.
-  void store.openThread(next).then(() => {
+  return store.openThread(next).then(() => {
     if (notice && state.activeThreadId === next && !state.error) {
       setState({ error: notice });
     }
@@ -268,22 +393,41 @@ function removeThread({ threadId }: { threadId: string }) {
     state.activeThreadId === threadId || state.detail?.thread.id === threadId;
   setState({ threads });
   if (wasOpen) {
-    leaveMissingThread(threadId, latestThreadIn(threads, state.activeProjectId)?.id ?? null);
+    void leaveMissingThread(
+      threadId,
+      latestThreadIn(threads, state.activeProjectId)?.id ?? null,
+    );
   }
 }
 
+function detachListeners() {
+  listenerGeneration += 1;
+  listenersStarted = null;
+  const unsubscribe = unsubscribeListeners;
+  unsubscribeListeners = null;
+  unsubscribe?.();
+}
+
+function stopListeners() {
+  wantListeners = false;
+  detachListeners();
+}
+
 async function startListeners() {
+  bindTransportChanges();
+  wantListeners = true;
   if (listenersStarted) return listenersStarted;
-  listenersStarted = (async () => {
+  const generation = listenerGeneration;
+  const started = (async () => {
     const unsubscribe = await subscribeAgents({
       onThread: upsertThread,
       onThreadDeleted: removeThread,
       onRun: upsertRun,
       onItem: upsertItem,
-      onApprovalRequested: upsertApproval,
-      onApprovalResolved: upsertApproval,
-      onQuestionRequested: upsertQuestion,
-      onQuestionResolved: upsertQuestion,
+      onApprovalRequested: (approval) => upsertApproval(approval, true),
+      onApprovalResolved: (approval) => upsertApproval(approval, false),
+      onQuestionRequested: (question) => upsertQuestion(question, true),
+      onQuestionResolved: (question) => upsertQuestion(question, false),
       onSubagent: upsertSubagent,
       onProviderStatus: (status) => setState({ status }),
       onNotice: () => {
@@ -291,13 +435,25 @@ async function startListeners() {
         void store.refreshThreads();
       },
     });
-    // Intentionally keep the subscription for the lifetime of the module.
-    void unsubscribe;
+    if (generation !== listenerGeneration) {
+      unsubscribe();
+      return;
+    }
+    unsubscribeListeners = unsubscribe;
   })();
-  return listenersStarted;
+  listenersStarted = started;
+  try {
+    await started;
+  } catch (error) {
+    if (listenersStarted === started) listenersStarted = null;
+    throw error;
+  }
+  if (generation !== listenerGeneration && listenersStarted === started) {
+    listenersStarted = null;
+  }
 }
 
-async function loadCatalog(providerId?: string) {
+async function loadCatalog(providerId?: string, generation = syncGeneration) {
   const provider = providerId
     ? state.providers.find((entry) => entry.id === providerId)
     : (state.providers.find((entry) => entry.id === state.status?.instanceId) ??
@@ -311,6 +467,7 @@ async function loadCatalog(providerId?: string) {
       agentsApi.commands(provider.id),
       agentsApi.skills(provider.id),
     ]);
+    if (generation !== syncGeneration) return;
     setState({
       models,
       modelsByProvider: { ...state.modelsByProvider, [provider.id]: models },
@@ -319,6 +476,7 @@ async function loadCatalog(providerId?: string) {
       skills,
     });
   } catch {
+    if (generation !== syncGeneration) return;
     setState({
       models: [],
       modelsByProvider: { ...state.modelsByProvider, [provider.id]: [] },
@@ -329,11 +487,12 @@ async function loadCatalog(providerId?: string) {
   }
 }
 
-async function loadProjectsAndProviders() {
+async function loadProjectsAndProviders(generation = syncGeneration) {
   const [projects, providers] = await Promise.all([
     agentsApi.listProjects(),
     agentsApi.listProviders(),
   ]);
+  if (generation !== syncGeneration) return;
   setState({
     projects,
     providers,
@@ -342,6 +501,113 @@ async function loadProjectsAndProviders() {
         ? state.activeProjectId
         : (projects[0]?.id ?? null),
   });
+}
+
+function mergeThreadSummaries(threads: AgentThreadSummary[]): AgentThreadSummary[] {
+  return threads.map((thread) => {
+    const previous = state.threads.find((entry) => entry.id === thread.id);
+    if (!previous) return thread;
+    const merged = new Map(
+      previous.subagents.map((subagent) => [subagent.id, subagent]),
+    );
+    for (const subagent of thread.subagents) {
+      merged.set(subagent.id, subagent);
+    }
+    return { ...thread, subagents: [...merged.values()] };
+  });
+}
+
+async function applyThreadSummaries(
+  rawThreads: AgentThreadSummary[],
+  generation: number,
+): Promise<"kept" | "replaced" | "created" | "none"> {
+  const threads = mergeThreadSummaries(rawThreads);
+  const existingIds = new Set(threads.map((thread) => thread.id));
+  const activeThreadId = state.activeThreadId;
+  const latest = latestThreadIn(threads, state.activeProjectId);
+  const activeMissing =
+    activeThreadId !== null && !existingIds.has(activeThreadId);
+  const detailMissing = Boolean(
+    state.detail && !existingIds.has(state.detail.thread.id),
+  );
+  const nextActive = activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null);
+  const nextState: Partial<AgentsState> = {
+    threads,
+    activeThreadId: nextActive,
+  };
+  if (detailMissing) {
+    nextState.detail = null;
+    nextState.activeSubagentId = null;
+    nextState.subagentDetail = null;
+  }
+  setState(nextState);
+  let outcome: "kept" | "replaced" | "created" | "none" = "kept";
+  if (activeMissing) {
+    await leaveMissingThread(activeThreadId, latest?.id ?? null);
+    if (generation !== syncGeneration) return "none";
+    outcome = state.activeThreadId ? "replaced" : "none";
+  }
+  const activeProject = state.projects.find(
+    (project) => project.id === state.activeProjectId,
+  );
+  if (!state.activeThreadId && activeProject?.trusted) {
+    await store.createThreadFor(activeProject.id);
+    return state.activeThreadId ? "created" : "none";
+  }
+  return outcome;
+}
+
+async function refreshThreadsFor(generation = syncGeneration) {
+  try {
+    const threads = await agentsApi.listThreads();
+    if (generation !== syncGeneration) return;
+    await applyThreadSummaries(threads, generation);
+  } catch (error) {
+    if (generation === syncGeneration) fail(error);
+  }
+}
+
+async function refreshProjectsFor(generation = syncGeneration) {
+  try {
+    await loadProjectsAndProviders(generation);
+    if (generation !== syncGeneration) return;
+    if (state.activeProjectId) await refreshThreadsFor(generation);
+  } catch (error) {
+    if (generation === syncGeneration) fail(error);
+  }
+}
+
+async function runResync(generation: number) {
+  void agentsApi.detectProviders().catch(() => undefined);
+  try {
+    await agentsApi.reconcile();
+    if (generation !== syncGeneration) return;
+    const [projects, providers, threads, status] = await Promise.all([
+      agentsApi.listProjects(),
+      agentsApi.listProviders(),
+      agentsApi.listThreads(),
+      agentsApi.providerStatus().catch(() => state.status),
+    ]);
+    if (generation !== syncGeneration) return;
+    setState({
+      projects,
+      providers,
+      status,
+      activeProjectId:
+        state.activeProjectId && projects.some((p) => p.id === state.activeProjectId)
+          ? state.activeProjectId
+          : (projects[0]?.id ?? null),
+    });
+    const outcome = await applyThreadSummaries(threads, generation);
+    if (generation !== syncGeneration) return;
+    if (outcome === "kept" && state.activeThreadId) {
+      await store.openThread(state.activeThreadId);
+    }
+    if (generation !== syncGeneration) return;
+    if (status?.running) await loadCatalog(status.instanceId, generation);
+  } catch (error) {
+    if (generation === syncGeneration) fail(error);
+  }
 }
 
 export const store = {
@@ -353,7 +619,13 @@ export const store = {
     return state;
   },
   reset() {
-    listenersStarted = null;
+    stopListeners();
+    syncGeneration += 1;
+    resyncPromise = null;
+    approvalEventState.clear();
+    questionEventState.clear();
+    pendingApprovalActions.clear();
+    pendingQuestionActions.clear();
     state = initialState;
     for (const subscriber of subscribers) subscriber();
   },
@@ -378,64 +650,28 @@ export const store = {
     }
   },
   async refreshStatus() {
+    const generation = syncGeneration;
     try {
-      setState({ status: await agentsApi.providerStatus() });
+      const status = await agentsApi.providerStatus();
+      if (generation === syncGeneration) setState({ status });
     } catch {
       // Keep the previous status.
     }
   },
   async resync() {
-    try {
-      await agentsApi.reconcile();
-    } catch (error) {
-      fail(error);
-      return;
-    }
-    await store.refreshStatus();
-    await store.refreshProjects();
-    if (state.activeThreadId) await store.openThread(state.activeThreadId);
+    if (resyncPromise) return resyncPromise;
+    const generation = ++syncGeneration;
+    const task = runResync(generation).finally(() => {
+      if (resyncPromise === task) resyncPromise = null;
+    });
+    resyncPromise = task;
+    return task;
   },
   async refreshProjects() {
-    try {
-      await loadProjectsAndProviders();
-      if (state.activeProjectId) await store.refreshThreads();
-    } catch (error) {
-      fail(error);
-    }
+    await refreshProjectsFor();
   },
   async refreshThreads() {
-    try {
-      const threads = await agentsApi.listThreads();
-      const activeThreadId = state.activeThreadId;
-      const latest = latestThreadIn(threads, state.activeProjectId);
-      const activeMissing =
-        activeThreadId !== null &&
-        !threads.some((thread) => thread.id === activeThreadId);
-      setState({
-        threads: threads.map((thread) => {
-          const previous = state.threads.find((entry) => entry.id === thread.id);
-          if (!previous) return thread;
-          const merged = new Map(
-            previous.subagents.map((subagent) => [subagent.id, subagent]),
-          );
-          for (const subagent of thread.subagents) {
-            merged.set(subagent.id, subagent);
-          }
-          return { ...thread, subagents: [...merged.values()] };
-        }),
-        activeThreadId:
-          activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null),
-      });
-      if (activeMissing) leaveMissingThread(activeThreadId, latest?.id ?? null);
-      const activeProject = state.projects.find(
-        (project) => project.id === state.activeProjectId,
-      );
-      if (!state.activeThreadId && activeProject?.trusted) {
-        await store.createThreadFor(activeProject.id);
-      }
-    } catch (error) {
-      fail(error);
-    }
+    await refreshThreadsFor();
   },
   async selectProject(projectId: string) {
     if (state.activeProjectId === projectId) return;
@@ -533,6 +769,7 @@ export const store = {
     await store.openThread(threadId);
   },
   async openThread(threadId: string) {
+    const generation = syncGeneration;
     setState({
       activeThreadId: threadId,
       activeSubagentId: null,
@@ -540,8 +777,9 @@ export const store = {
     });
     try {
       const detail = await agentsApi.openThread(threadId);
-      // A newer open, delete, or switch won the race; drop this response.
-      if (state.activeThreadId !== threadId) return;
+      // A newer open, delete, resync, or switch won the race; drop this response.
+      if (generation !== syncGeneration || state.activeThreadId !== threadId) return;
+      const counts = pendingCounts(detail);
       setState({
         detail,
         error: "",
@@ -550,13 +788,20 @@ export const store = {
             ? {
                 ...thread,
                 hasMessages: detail.items.some((item) => item.kind === "user"),
+                pendingApprovals: counts.approvals,
+                pendingQuestions: counts.questions,
               }
             : thread,
         ),
       });
       void store.ensureModels(detail.thread.providerInstanceId);
     } catch (error) {
-      if (state.activeThreadId === threadId) fail(error);
+      if (generation !== syncGeneration || state.activeThreadId !== threadId) return;
+      if (isMissingThreadError(error)) {
+        removeThread({ threadId });
+        return;
+      }
+      fail(error);
     }
   },
   async openSubagent(subagentId: string) {
@@ -743,24 +988,36 @@ export const store = {
     approvalId: string,
     decision: "once" | "always" | "reject",
   ) {
+    if (pendingApprovalActions.has(approvalId)) return;
+    pendingApprovalActions.add(approvalId);
     try {
       await agentsApi.respondApproval(approvalId, decision);
     } catch (error) {
       fail(error);
+    } finally {
+      pendingApprovalActions.delete(approvalId);
     }
   },
   async respondQuestion(questionId: string, answers: unknown) {
+    if (pendingQuestionActions.has(questionId)) return;
+    pendingQuestionActions.add(questionId);
     try {
       await agentsApi.respondQuestion(questionId, answers);
     } catch (error) {
       fail(error);
+    } finally {
+      pendingQuestionActions.delete(questionId);
     }
   },
   async rejectQuestion(questionId: string) {
+    if (pendingQuestionActions.has(questionId)) return;
+    pendingQuestionActions.add(questionId);
     try {
       await agentsApi.rejectQuestion(questionId);
     } catch (error) {
       fail(error);
+    } finally {
+      pendingQuestionActions.delete(questionId);
     }
   },
   setError(error: string) {

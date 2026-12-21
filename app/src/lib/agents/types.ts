@@ -60,7 +60,17 @@ export type AgentThreadSummary = Pick<
   | "updatedAt"
   | "archivedAt"
   | "lastVisitedAt"
-> & { hasMessages: boolean; subagents: AgentSubagentSummary[] };
+> & {
+  hasMessages: boolean;
+  subagents: AgentSubagentSummary[];
+  pendingApprovals: number;
+  pendingQuestions: number;
+};
+
+export type AgentThreadUpdate = AgentThread & {
+  pendingApprovals?: number;
+  pendingQuestions?: number;
+};
 
 export type AgentSubagent = {
   id: string;

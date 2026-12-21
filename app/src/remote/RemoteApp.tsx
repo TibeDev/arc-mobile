@@ -90,6 +90,10 @@ export default function RemoteApp({
   }, []);
 
   useEffect(() => {
+    if (store.getSnapshot().loaded) void store.resync();
+  }, []);
+
+  useEffect(() => {
     const update = () => {
       const viewport = window.visualViewport;
       // Ignore pinch-zoom changes; only the keyboard should shrink the shell.
@@ -153,6 +157,12 @@ export default function RemoteApp({
     return () => dispose?.();
   }, [session]);
 
+  useEffect(() => {
+    const resync = () => void store.resync();
+    window.addEventListener("focus", resync);
+    return () => window.removeEventListener("focus", resync);
+  }, []);
+
   const enabledProviderIds = useMemo(() => {
     const providers = state.providers.length
       ? state.providers
@@ -214,11 +224,11 @@ export default function RemoteApp({
     };
   }, [session]);
 
-  const pending =
-    (state.detail?.approvals.filter((approval) => !approval.decision).length ??
-      0) +
-    (state.detail?.questions.filter((question) => question.status === "pending")
-      .length ?? 0);
+  const pending = state.threads.reduce(
+    (total, thread) =>
+      total + (thread.pendingApprovals ?? 0) + (thread.pendingQuestions ?? 0),
+    0,
+  );
 
   const panelOpen = tab === "agents" && !sidebarHidden;
   const chatActive = tab === "agents" && sidebarHidden;

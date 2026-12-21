@@ -2,7 +2,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { listen } from "./transport";
-import type { AgentRun } from "./agents/types";
+import type { AgentApproval, AgentQuestion, AgentRun } from "./agents/types";
 
 const ENABLED_KEY = "arc.remote.agentNotifications";
 const CHANNEL_ID = "arc_agents";
@@ -83,6 +83,52 @@ export async function watchAgentNotifications(options: {
 
   if (agentNotificationsEnabled()) void ensureChannel().catch(() => undefined);
 
+  const notify = (key: string, title: string, body: string, threadId: string) => {
+    if (active || !agentNotificationsEnabled()) return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (seen.size > MAX_SEEN) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    void LocalNotifications.schedule({
+      notifications: [
+        {
+          id: notificationId(threadId),
+          title: options.threadTitle(threadId) || title || "Arc",
+          body,
+          channelId: CHANNEL_ID,
+          smallIcon: "ic_stat_arc",
+          extra: { threadId },
+        },
+      ],
+    }).catch(() => undefined);
+  };
+
+  disposers.push(
+    await listen<AgentApproval>("agent://approval-requested", (approval) => {
+      if (!approval.id || !approval.threadId) return;
+      notify(
+        `approval:${approval.id}`,
+        "Arc",
+        "Needs approval",
+        approval.threadId,
+      );
+    }),
+  );
+
+  disposers.push(
+    await listen<AgentQuestion>("agent://question-requested", (question) => {
+      if (!question.id || !question.threadId) return;
+      notify(
+        `question:${question.id}`,
+        "Arc",
+        "Has a question",
+        question.threadId,
+      );
+    }),
+  );
+
   disposers.push(
     await listen<AgentRun & { subagentId?: string | null }>(
       "agent://run-updated",
@@ -90,25 +136,12 @@ export async function watchAgentNotifications(options: {
         if (active || !agentNotificationsEnabled()) return;
         if (run.status !== "completed" && run.status !== "failed") return;
         if (run.subagentId || !run.id || !run.threadId) return;
-        const key = `${run.id}:${run.status}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        if (seen.size > MAX_SEEN) {
-          const oldest = seen.values().next().value;
-          if (oldest !== undefined) seen.delete(oldest);
-        }
-        void LocalNotifications.schedule({
-          notifications: [
-            {
-              id: notificationId(run.threadId),
-              title: options.threadTitle(run.threadId) || "Arc",
-              body: run.status === "failed" ? "Chat failed" : "Chat finished",
-              channelId: CHANNEL_ID,
-              smallIcon: "ic_stat_arc",
-              extra: { threadId: run.threadId },
-            },
-          ],
-        }).catch(() => undefined);
+        notify(
+          `run:${run.id}:${run.status}`,
+          "Arc",
+          run.status === "failed" ? "Chat failed" : "Chat finished",
+          run.threadId,
+        );
       },
     ),
   );

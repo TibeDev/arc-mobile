@@ -444,6 +444,18 @@
   color: var(--app-muted);
 }
 
+.agents-thread-button span.agents-thread-pending {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+  font-size: var(--font-sm);
+  line-height: 18px;
+  text-align: center;
+}
+
 .agents-context-menu {
   position: fixed;
   z-index: 130;

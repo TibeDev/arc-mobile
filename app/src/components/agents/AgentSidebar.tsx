@@ -285,6 +285,8 @@ export default function AgentSidebar({
     const provider = providers.find(
       (entry) => entry.id === thread.providerInstanceId,
     );
+    const pendingCount =
+      (thread.pendingApprovals ?? 0) + (thread.pendingQuestions ?? 0);
     const subagents = thread.subagents.filter(
       (subagent) =>
         subagent.status === "starting" ||
@@ -336,6 +338,14 @@ export default function AgentSidebar({
         >
           <AgentStatusDot status={thread.uiStatus} />
           <span>{thread.title}</span>
+          {pendingCount > 0 ? (
+            <span
+              className="agents-thread-pending"
+              title={`${pendingCount} pending`}
+            >
+              {pendingCount}
+            </span>
+          ) : null}
           <span className="agents-thread-provider" title={provider?.label}>
             <ProviderIcon
               driver={provider?.driver ?? "opencode"}

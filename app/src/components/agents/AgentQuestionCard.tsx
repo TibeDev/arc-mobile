@@ -84,13 +84,14 @@ export default function AgentQuestionCard({
   onReject,
 }: {
   question: AgentQuestion;
-  onRespond: (answers: unknown) => void;
-  onReject: () => void;
+  onRespond: (answers: unknown) => void | Promise<void>;
+  onReject: () => void | Promise<void>;
 }) {
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>(() =>
     initialAnswers(question),
   );
   const [custom, setCustom] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
   const fields = useRef<Record<string, HTMLElement | null>>({});
   const pending = question.status === "pending";
   const errors = question.questions.map((prompt) => ({
@@ -146,8 +147,8 @@ export default function AgentQuestionCard({
     setCustom((current) => ({ ...current, [prompt.id]: "" }));
   };
 
-  const submit = () => {
-    if (invalid) return;
+  const submit = async () => {
+    if (invalid || busy) return;
     const payload: Record<string, AnswerValue> = {};
     for (const prompt of question.questions) {
       const value = answers[prompt.id];
@@ -155,7 +156,22 @@ export default function AgentQuestionCard({
       payload[prompt.id] =
         promptKind(prompt) === "number" ? Number(value) : value;
     }
-    onRespond(payload);
+    setBusy(true);
+    try {
+      await onRespond(payload);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reject = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onReject();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -301,13 +317,18 @@ export default function AgentQuestionCard({
             );
           })}
           <div className="agents-card-actions">
-            <Button variant="primary" onClick={submit} disabled={invalid}>
+            <Button
+              variant="primary"
+              onClick={() => void submit()}
+              disabled={invalid || busy}
+            >
               Answer
             </Button>
             <Button
               variant="secondary"
               className="agents-danger"
-              onClick={onReject}
+              disabled={busy}
+              onClick={() => void reject()}
             >
               Reject
             </Button>
