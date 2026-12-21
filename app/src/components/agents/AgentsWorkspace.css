@@ -2176,3 +2176,220 @@
     min-height: 44px;
   }
 }
+
+.agents-model-sheet-drag {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.agents-model-sheet.dragging {
+  transition: none;
+  animation: none;
+}
+
+.agents-model-sheet-backdrop {
+  animation: agents-model-backdrop-in 220ms ease both;
+}
+
+.agents-model-sheet {
+  animation: agents-model-sheet-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes agents-model-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes agents-model-sheet-in {
+  from {
+    transform: translateY(100%);
+    opacity: 0.65;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.agents-composer-box {
+  transition:
+    border-color 220ms var(--ease-standard),
+    box-shadow 260ms var(--ease-standard),
+    background-color 220ms ease;
+}
+
+.agents-composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--app-accent) 62%, var(--app-border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--app-accent) 35%, transparent),
+    0 0 26px color-mix(in srgb, var(--app-accent) 18%, transparent);
+}
+
+.agents-composer-input,
+.agents-composer-input:focus,
+.agents-composer-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.agents-model-sheet .agents-model-search {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.agents-model-sheet .agents-model-search:focus-within {
+  border-color: color-mix(in srgb, var(--app-accent) 58%, var(--app-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 18%, transparent);
+}
+
+.agents-model-sheet input:focus,
+.agents-model-sheet input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.agents-model-sheet button:focus-visible,
+.agents-model-sheet .agents-model-option:focus-visible,
+.agents-model-sheet .agents-model-provider:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-accent-strong) 55%, transparent);
+}
+
+.agents-model-sheet .agents-model-option {
+  transition:
+    transform 160ms var(--ease-standard),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.agents-model-sheet .agents-model-option:active {
+  transform: scale(0.985);
+}
+
+.agents-message {
+  animation: agents-message-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes agents-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.agents-message-bubble {
+  transition:
+    transform 180ms var(--ease-standard),
+    box-shadow 180ms ease;
+}
+
+.agents-tool,
+.agents-activity-group,
+.agents-notice {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 200ms ease;
+}
+
+.agents-activity-group[open] > .agents-activity-group-body {
+  animation: agents-activity-in 220ms ease both;
+}
+
+@keyframes agents-activity-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .agents-composer-toolbar .action-button.agents-branch-trigger,
+  .agents-composer-toolbar .action-button.agents-mode-trigger,
+  .agents-composer-toolbar .action-button.agents-model-trigger {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    max-width: none;
+    padding: 0;
+    justify-content: center;
+    border: 1px solid var(--app-border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--app-raised) 82%, transparent);
+    color: var(--app-secondary);
+    flex: 0 0 auto;
+  }
+
+  .agents-composer-toolbar .action-button.agents-branch-trigger:hover,
+  .agents-composer-toolbar .action-button.agents-mode-trigger:hover,
+  .agents-composer-toolbar .action-button.agents-model-trigger:hover,
+  .agents-composer-toolbar .action-button.agents-model-trigger[aria-expanded="true"] {
+    border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
+    background: var(--app-raised);
+    color: var(--app-text);
+  }
+
+  .agents-composer-toolbar .action-button.agents-branch-trigger:active,
+  .agents-composer-toolbar .action-button.agents-mode-trigger:active,
+  .agents-composer-toolbar .action-button.agents-model-trigger:active {
+    transform: scale(0.94);
+  }
+
+  .agents-sidebar {
+    animation: agents-sidebar-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .agents-scrim {
+    animation: agents-scrim-in 220ms ease both;
+  }
+}
+
+@keyframes agents-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes agents-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agents-model-sheet-backdrop,
+  .agents-model-sheet,
+  .agents-message,
+  .agents-sidebar,
+  .agents-scrim,
+  .agents-activity-group[open] > .agents-activity-group-body {
+    animation: none !important;
+  }
+}

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { AgentModel, AgentProviderInstance } from "../../lib/agents/types";
 import { Button, IconButton, Input } from "../../ui";
@@ -26,6 +27,14 @@ export default function AgentModelPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    startY: number;
+    startTime: number;
+    pointerId: number;
+  } | null>(null);
   const protocolProviders = providers.filter(
     (entry) => entry.kind !== "terminal",
   );
@@ -54,6 +63,36 @@ export default function AgentModelPicker({
     setOpen(false);
   };
 
+  const startSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button, input, label")) return;
+    dragRef.current = {
+      startY: event.clientY,
+      startTime: performance.now(),
+      pointerId: event.pointerId,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+  };
+
+  const moveSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    setDragY(Math.max(0, event.clientY - drag.startY));
+  };
+
+  const endSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    const travel = Math.max(0, event.clientY - drag.startY);
+    const elapsed = Math.max(1, performance.now() - drag.startTime);
+    const threshold = Math.min(150, (sheetRef.current?.offsetHeight ?? 560) * 0.24);
+    setDragging(false);
+    setDragY(0);
+    if (travel > threshold || travel / elapsed > 0.65) setOpen(false);
+  };
+
   return (
     <div className="agents-model-picker">
       <Button
@@ -80,29 +119,42 @@ export default function AgentModelPicker({
             <div
               className="agents-model-sheet-backdrop"
               role="presentation"
+              style={{
+                backgroundColor: `rgba(0, 0, 0, ${Math.max(0.2, 0.55 - dragY / 900)})`,
+              }}
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) setOpen(false);
               }}
             >
               <div
-                className="agents-model-sheet"
+                ref={sheetRef}
+                className={`agents-model-sheet${dragging ? " dragging" : ""}`}
+                style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Select model"
               >
-                <div className="agents-model-sheet-handle" aria-hidden="true" />
-                <header className="agents-model-sheet-header">
-                  <div>
-                    <h2>Select model</h2>
-                    {provider ? <p>{provider.label}</p> : null}
-                  </div>
-                  <IconButton
-                    label="Close model picker"
-                    onClick={() => setOpen(false)}
-                  >
-                    <X size={17} />
-                  </IconButton>
-                </header>
+                <div
+                  className="agents-model-sheet-drag"
+                  onPointerDown={startSheetDrag}
+                  onPointerMove={moveSheetDrag}
+                  onPointerUp={endSheetDrag}
+                  onPointerCancel={endSheetDrag}
+                >
+                  <div className="agents-model-sheet-handle" aria-hidden="true" />
+                  <header className="agents-model-sheet-header">
+                    <div>
+                      <h2>Select model</h2>
+                      {provider ? <p>{provider.label}</p> : null}
+                    </div>
+                    <IconButton
+                      label="Close model picker"
+                      onClick={() => setOpen(false)}
+                    >
+                      <X size={17} />
+                    </IconButton>
+                  </header>
+                </div>
                 <label className="agents-model-search">
                   <Search size={15} />
                   <Input
