@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import {
-  CapacitorBarcodeScanner,
-  CapacitorBarcodeScannerCameraDirection,
-  CapacitorBarcodeScannerScanOrientation,
-  CapacitorBarcodeScannerTypeHint,
-} from "@capacitor/barcode-scanner";
+  BarcodeFormat,
+  BarcodeScanner,
+  GoogleBarcodeScannerModuleInstallState,
+} from "@capacitor-mlkit/barcode-scanning";
 import { Network } from "@capacitor/network";
 import RemoteApp from "./remote/RemoteApp";
 import { showArcDialog } from "./lib/dialog";
@@ -131,10 +131,30 @@ export default function App() {
   useEffect(() => {
     let disposeApp: (() => void) | undefined;
     let disposeNetwork: (() => void) | undefined;
+    let disposeRestored: (() => void) | undefined;
     void CapacitorApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive && environmentRef.current) void connect(environmentRef.current);
     }).then((handle) => {
       disposeApp = () => void handle.remove();
+    });
+    void CapacitorApp.addListener("appRestoredResult", (event) => {
+      if (event.pluginId !== "BarcodeScanner" || event.methodName !== "scan") {
+        return;
+      }
+      if (!event.success) {
+        const message = event.error?.message ?? "";
+        if (!/cancel/i.test(message)) setError(message || "Scan failed.");
+        return;
+      }
+      const barcodes = (
+        event.data as
+          | { barcodes?: Array<{ rawValue?: string; displayValue?: string }> }
+          | undefined
+      )?.barcodes;
+      const value = barcodes?.[0]?.rawValue ?? barcodes?.[0]?.displayValue;
+      if (value) void pair(value);
+    }).then((handle) => {
+      disposeRestored = () => void handle.remove();
     });
     void Network.addListener("networkStatusChange", (status) => {
       if (status.connected && environmentRef.current) {
@@ -146,6 +166,7 @@ export default function App() {
     return () => {
       disposeApp?.();
       disposeNetwork?.();
+      disposeRestored?.();
     };
   }, []);
 
@@ -169,18 +190,70 @@ export default function App() {
     if (busy) return;
     setError("");
     try {
-      const result = await CapacitorBarcodeScanner.scanBarcode({
-        hint: CapacitorBarcodeScannerTypeHint.QR_CODE,
-        scanInstructions: "Scan the Arc pairing code",
-        scanButton: false,
-        scanText: "Scan",
-        cameraDirection: CapacitorBarcodeScannerCameraDirection.BACK,
-        scanOrientation: CapacitorBarcodeScannerScanOrientation.ADAPTIVE,
-        cancelButtonAccessibilityLabel: "Cancel scan",
+      if (Capacitor.getPlatform() === "android") {
+        const { available } =
+          await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+        if (!available) {
+          await new Promise<void>((resolve, reject) => {
+            let handle: { remove: () => Promise<void> } | undefined;
+            let settled = false;
+            const finish = (cause?: unknown) => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timer);
+              void handle?.remove();
+              if (cause) reject(cause);
+              else resolve();
+            };
+            const timer = window.setTimeout(
+              () =>
+                finish(
+                  new Error("Timed out installing the Google Barcode Scanner."),
+                ),
+              120000,
+            );
+            void BarcodeScanner.addListener(
+              "googleBarcodeScannerModuleInstallProgress",
+              (event) => {
+                if (
+                  event.state ===
+                  GoogleBarcodeScannerModuleInstallState.COMPLETED
+                ) {
+                  finish();
+                } else if (
+                  event.state ===
+                    GoogleBarcodeScannerModuleInstallState.FAILED ||
+                  event.state ===
+                    GoogleBarcodeScannerModuleInstallState.CANCELED
+                ) {
+                  finish(
+                    new Error("Google Barcode Scanner module install failed."),
+                  );
+                }
+              },
+            ).then((listener) => {
+              handle = listener;
+              if (settled) {
+                void listener.remove();
+                return;
+              }
+              void BarcodeScanner.installGoogleBarcodeScannerModule().catch(
+                finish,
+              );
+            }).catch(finish);
+          });
+        }
+      }
+      const result = await BarcodeScanner.scan({
+        formats: [BarcodeFormat.QrCode],
+        autoZoom: true,
       });
-      if (result.ScanResult) await pair(result.ScanResult);
+      const value =
+        result.barcodes[0]?.rawValue ?? result.barcodes[0]?.displayValue;
+      if (value) await pair(value);
     } catch (cause) {
-      setError(messageOf(cause));
+      const message = messageOf(cause);
+      if (!/cancel/i.test(message)) setError(message);
     }
   };
 

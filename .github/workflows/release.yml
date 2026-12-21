@@ -116,16 +116,22 @@ jobs:
               echo "VERSION=${base}" >> "$GITHUB_ENV"
             fi
           fi
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci
+      - name: Add iOS platform
+        working-directory: app
+        run: |
+          [ -d ios ] || npx cap add ios --packagemanager CocoaPods
+          sed -i '' "s/platform :ios, '15.0'/platform :ios, '15.5'/" ios/App/Podfile
+          rm -rf ios/App/App/Assets.xcassets/AppIcon.appiconset ios/App/App/Assets.xcassets/Splash.imageset
+          cp -R ios-assets/AppIcon.appiconset ios-assets/Splash.imageset ios/App/App/Assets.xcassets/
       - name: Build web assets
         working-directory: app
-        run: |
-          npm ci
-          npm run build
-      - name: Add and sync iOS platform
+        run: npm run build
+      - name: Sync iOS platform
         working-directory: app
-        run: |
-          [ -d ios ] || npx cap add ios
-          npx cap sync ios
+        run: npx cap sync ios
       - name: Configure Info.plist
         working-directory: app
         run: |
