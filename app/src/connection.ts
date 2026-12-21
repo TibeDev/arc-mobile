@@ -1,12 +1,18 @@
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
+import {
+  mergeRoutes,
+  normalizeRouteUrl,
+  resolveEnvironmentWith,
+  routeForBase,
+  UnauthorizedRouteError,
+} from "./routeResolver";
+import type {
+  RemoteRoute,
+  ResolveResult,
+  SavedEnvironment,
+} from "./routeResolver";
 
-export type RemoteRoute = {
-  kind: "lan" | "tailscale";
-  url: string;
-  host: string;
-  secure: boolean;
-  label: string;
-};
+export type { RemoteRoute, ResolveResult, SavedEnvironment } from "./routeResolver";
 
 export type Bootstrap = {
   workspace: string | null;
@@ -29,14 +35,6 @@ export type Bootstrap = {
   };
 };
 
-export type SavedEnvironment = {
-  environmentId: string;
-  credential: string;
-  routes: RemoteRoute[];
-  lastRouteUrl?: string;
-  workspace?: string | null;
-  label?: string;
-};
 
 type ActiveConnection = {
   base: string;
@@ -57,7 +55,7 @@ const LOGOUT_TIMEOUT_MS = 4000;
 let active: ActiveConnection | null = null;
 
 function normalizeBase(url: string): string {
-  return url.trim().replace(/\/+$/, "");
+  return normalizeRouteUrl(url);
 }
 
 export function apiUrl(path: string): string {
@@ -261,35 +259,6 @@ export function parseAccessLink(input: string): {
   return { base: normalizeBase(url.origin), accessToken };
 }
 
-function routeForBase(base: string, routes: RemoteRoute[]): RemoteRoute {
-  const host = new URL(base).host;
-  return (
-    routes.find((route) => {
-      try {
-        return new URL(route.url).host === host;
-      } catch {
-        return false;
-      }
-    }) ?? {
-      kind: "lan",
-      url: base,
-      host,
-      secure: base.startsWith("https://"),
-      label: "Home network",
-    }
-  );
-}
-
-function mergeRoutes(primary: RemoteRoute, routes: RemoteRoute[]): RemoteRoute[] {
-  const seen = new Set<string>();
-  return [primary, ...routes].filter((route) => {
-    const key = route.url.replace(/\/+$/, "").toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 async function claimAccess(base: string, accessToken: string): Promise<string> {
   const response = await fetch(`${normalizeBase(base)}/api/access`, {
     method: "POST",
@@ -357,65 +326,31 @@ export async function pairWithLink(input: string): Promise<SavedEnvironment> {
   return environment;
 }
 
-export type ResolveResult =
-  | {
-      ok: true;
-      environment: SavedEnvironment;
-      route: RemoteRoute;
-      bootstrap: Bootstrap;
-    }
-  | { ok: false; unauthorized: boolean; reason: string };
-
-function orderedRoutes(environment: SavedEnvironment): RemoteRoute[] {
-  const last = environment.routes.find(
-    (route) => route.url === environment.lastRouteUrl,
-  );
-  return last
-    ? [last, ...environment.routes.filter((route) => route !== last)]
-    : environment.routes;
-}
-
 export async function resolveEnvironment(
   environment: SavedEnvironment,
-): Promise<ResolveResult> {
-  let unauthorized = false;
-  for (const route of orderedRoutes(environment)) {
-    let response: Response;
-    try {
-      response = await fetchBootstrap(route.url, environment.credential);
-    } catch {
-      continue;
-    }
-    if (response.status === 401) {
-      unauthorized = true;
-      continue;
-    }
-    if (!response.ok) continue;
-    let bootstrap: Bootstrap;
-    try {
-      bootstrap = (await response.json()) as Bootstrap;
-    } catch {
-      continue;
-    }
-    if (bootstrap.environmentId !== environment.environmentId) continue;
-    const next: SavedEnvironment = {
-      ...environment,
-      routes: mergeRoutes(route, bootstrap.routes ?? environment.routes),
-      lastRouteUrl: route.url,
-      workspace: bootstrap.workspace,
-      label: environment.label ?? route.host,
-    };
-    await saveEnvironment(next);
-    activate(next, route);
-    return { ok: true, environment: next, route, bootstrap };
-  }
-  return {
-    ok: false,
-    unauthorized,
-    reason: unauthorized
-      ? "This device was removed from Arc. Pair it again."
-      : "Could not reach Arc on any saved route.",
-  };
+): Promise<ResolveResult<Bootstrap>> {
+  return resolveEnvironmentWith(
+    environment,
+    async (route) => {
+      const response = await fetchBootstrap(route.url, environment.credential);
+      if (response.status === 401) throw new UnauthorizedRouteError();
+      if (!response.ok) {
+        throw new Error(`Arc returned ${response.status}.`);
+      }
+      try {
+        return (await response.json()) as Bootstrap;
+      } catch {
+        throw new Error("Arc returned an invalid reply.");
+      }
+    },
+    async (next, route) => {
+      try {
+        await saveEnvironment(next);
+      } finally {
+        activate(next, route);
+      }
+    },
+  );
 }
 
 export function guidanceFor(environment: SavedEnvironment | null): {
