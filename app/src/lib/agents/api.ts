@@ -15,6 +15,7 @@ import type {
   AgentThread,
   AgentThreadDetail,
   AgentThreadSummary,
+  AgentThreadUpdate,
   GithubCliStatus,
   GithubRepo,
   OpenInEditor,
@@ -42,6 +43,8 @@ export const agentsApi = {
     invoke<ProviderStatus>("agent_provider_restart", {
       providerInstanceId: providerInstanceId ?? null,
     }),
+  detectProviders: (refresh = false) =>
+    invoke<unknown[]>("agent_provider_detect", { refresh }),
   listThreads: (projectId?: string) =>
     invoke<AgentThreadSummary[]>("agent_thread_list", {
       projectId: projectId ?? null,
@@ -117,7 +120,7 @@ export const agentsApi = {
 };
 
 export type AgentsEventHandlers = {
-  onThread?: (thread: AgentThread) => void;
+  onThread?: (thread: AgentThreadUpdate) => void;
   onThreadDeleted?: (deleted: { threadId: string; projectId: string }) => void;
   onRun?: (run: AgentRun) => void;
   onItem?: (item: AgentItem) => void;

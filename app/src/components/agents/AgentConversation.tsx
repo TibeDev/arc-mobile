@@ -270,7 +270,7 @@ export default function AgentConversation({
                     key={entry.approval.id}
                     approval={entry.approval}
                     onRespond={(decision) =>
-                      void store.respondApproval(entry.approval.id, decision)
+                      store.respondApproval(entry.approval.id, decision)
                     }
                   />
                 ) : (
@@ -278,10 +278,10 @@ export default function AgentConversation({
                     key={entry.question.id}
                     question={entry.question}
                     onRespond={(answers) =>
-                      void store.respondQuestion(entry.question.id, answers)
+                      store.respondQuestion(entry.question.id, answers)
                     }
                     onReject={() =>
-                      void store.rejectQuestion(entry.question.id)
+                      store.rejectQuestion(entry.question.id)
                     }
                   />
                 ),

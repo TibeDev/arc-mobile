@@ -10,6 +10,7 @@ import { Network } from "@capacitor/network";
 import RemoteApp from "./remote/RemoteApp";
 import { showArcDialog } from "./lib/dialog";
 import { store } from "./lib/agents/store";
+import { reconnectTransport } from "./lib/transport";
 import {
   clearEnvironment,
   environmentLabel,
@@ -42,6 +43,8 @@ function messageOf(cause: unknown): string {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
+  const screenRef = useRef<Screen>(screen);
+  screenRef.current = screen;
   const [environments, setEnvironments] = useState<SavedEnvironment[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [link, setLink] = useState("");
@@ -84,6 +87,17 @@ export default function App() {
       );
       setActiveId(result.environment.environmentId);
       await saveActiveEnvironmentId(result.environment.environmentId);
+      const current = screenRef.current;
+      if (
+        current.kind === "connected" &&
+        current.environment.environmentId === result.environment.environmentId &&
+        current.route.url === result.route.url
+      ) {
+        reconnectTransport();
+        void store.resync();
+        setError("");
+        return;
+      }
       refreshRef.current += 1;
       setError("");
       setScreen({

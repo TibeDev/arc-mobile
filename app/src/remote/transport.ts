@@ -110,6 +110,27 @@ export function createWebSocketTransport(
     opening = null;
   };
 
+  const reconnect = () => {
+    closedByUser = false;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    attempts = 0;
+    const stale = socket;
+    socket = null;
+    opening = null;
+    if (stale) {
+      stale.onopen = null;
+      stale.onerror = null;
+      stale.onclose = null;
+      stale.onmessage = null;
+      failPending("Connection to Arc was lost.");
+      stale.close();
+    }
+    void connect().catch(() => scheduleReconnect());
+  };
+
   return {
     async invoke<T>(command: string, args?: Record<string, unknown>) {
       const ws = await connect();
@@ -132,5 +153,6 @@ export function createWebSocketTransport(
       };
     },
     close,
+    reconnect,
   };
 }
