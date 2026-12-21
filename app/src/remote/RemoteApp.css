@@ -142,6 +142,7 @@ textarea:focus-visible,
 }
 
 .remote-shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: var(--app-vh, 100dvh);
@@ -667,9 +668,9 @@ textarea:focus-visible,
 }
 
 
-body.dictation-active::after {
+body.dictation-active .remote-shell::after {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 70;
   pointer-events: none;
@@ -840,7 +841,7 @@ textarea:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.dictation-active::after,
+  body.dictation-active .remote-shell::after,
   .remote-main > *,
   .remote-nav-item.active svg,
   .remote-nav-badge,

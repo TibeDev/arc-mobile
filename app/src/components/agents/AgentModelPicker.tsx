@@ -27,13 +27,21 @@ export default function AgentModelPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [closing, setClosing] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const closingRef = useRef(false);
+  const frameRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
   const dragRef = useRef<{
     startY: number;
-    startTime: number;
+    lastY: number;
+    lastTime: number;
+    velocity: number;
     pointerId: number;
+    offset: number;
   } | null>(null);
   const protocolProviders = providers.filter(
     (entry) => entry.kind !== "terminal",
@@ -49,48 +57,202 @@ export default function AgentModelPicker({
       .includes(query.trim().toLowerCase()),
   );
 
+  const clearFrame = () => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+  };
+
+  const clearTimer = (ref: { current: number | null }) => {
+    if (ref.current !== null) {
+      window.clearTimeout(ref.current);
+      ref.current = null;
+    }
+  };
+
+  const resetSheetStyles = () => {
+    const sheet = sheetRef.current;
+    const scrim = scrimRef.current;
+    if (sheet) {
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+    }
+    if (scrim) {
+      scrim.style.transition = "";
+      scrim.style.opacity = "";
+    }
+  };
+
+  const applyOffset = (offset: number) => {
+    const sheet = sheetRef.current;
+    const scrim = scrimRef.current;
+    if (!sheet) return;
+    sheet.style.transform = `translate3d(0, ${offset}px, 0)`;
+    if (scrim) {
+      const height = sheet.offsetHeight || 1;
+      scrim.style.opacity = String(
+        Math.max(0, Math.min(1, 1 - offset / (height * 0.78))),
+      );
+    }
+  };
+
+  const finishClose = () => {
+    clearTimer(closeTimerRef);
+    clearTimer(settleTimerRef);
+    clearFrame();
+    closingRef.current = false;
+    dragRef.current = null;
+    setDragging(false);
+    setClosing(false);
+    resetSheetStyles();
+    setOpen(false);
+  };
+
+  const closeSheet = () => {
+    if (closingRef.current) return;
+    const sheet = sheetRef.current;
+    if (
+      !sheet ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      finishClose();
+      return;
+    }
+    closingRef.current = true;
+    dragRef.current = null;
+    clearFrame();
+    clearTimer(settleTimerRef);
+    setDragging(false);
+    setClosing(true);
+    const height = sheet.offsetHeight || window.innerHeight;
+    sheet.style.transition =
+      "transform 200ms cubic-bezier(0.32, 0.72, 0, 1)";
+    sheet.style.transform = `translate3d(0, ${height}px, 0)`;
+    if (scrimRef.current) {
+      scrimRef.current.style.transition = "opacity 180ms ease";
+      scrimRef.current.style.opacity = "0";
+    }
+    closeTimerRef.current = window.setTimeout(finishClose, 240);
+  };
+
   useEffect(() => {
     if (!open) return;
+    closingRef.current = false;
+    setClosing(false);
+    setDragging(false);
+    setQuery("");
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") closeSheet();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  useEffect(
+    () => () => {
+      clearFrame();
+      clearTimer(closeTimerRef);
+      clearTimer(settleTimerRef);
+    },
+    [],
+  );
+
   const choose = (key: string, nextVariant?: string) => {
     onModelChange(key, nextVariant);
-    setOpen(false);
+    closeSheet();
   };
 
   const startSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || closingRef.current) return;
     if ((event.target as HTMLElement).closest("button, input, label")) return;
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    clearFrame();
+    clearTimer(settleTimerRef);
     dragRef.current = {
       startY: event.clientY,
-      startTime: performance.now(),
+      lastY: event.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
       pointerId: event.pointerId,
+      offset: 0,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
+    sheet.style.transition = "none";
+    if (scrimRef.current) scrimRef.current.style.transition = "none";
     setDragging(true);
   };
 
   const moveSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
-    setDragY(Math.max(0, event.clientY - drag.startY));
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const now = performance.now();
+    const elapsed = Math.max(1, now - drag.lastTime);
+    const deltaY = event.clientY - drag.lastY;
+    drag.velocity = drag.velocity * 0.6 + (deltaY / elapsed) * 0.4;
+    drag.lastY = event.clientY;
+    drag.lastTime = now;
+    const sheet = sheetRef.current;
+    const limit = sheet ? sheet.offsetHeight + 24 : 600;
+    drag.offset = Math.min(limit, Math.max(0, event.clientY - drag.startY));
+    if (frameRef.current === null) {
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null;
+        const current = dragRef.current;
+        if (current) applyOffset(current.offset);
+      });
+    }
   };
 
   const endSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
+    clearFrame();
+    const sheet = sheetRef.current;
+    const scrim = scrimRef.current;
+    if (!sheet) {
+      setDragging(false);
+      return;
+    }
+    const height = sheet.offsetHeight || window.innerHeight;
     const travel = Math.max(0, event.clientY - drag.startY);
-    const elapsed = Math.max(1, performance.now() - drag.startTime);
-    const threshold = Math.min(150, (sheetRef.current?.offsetHeight ?? 560) * 0.24);
+    const threshold = Math.min(150, height * 0.24);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dismiss =
+      event.type !== "pointercancel" &&
+      (travel > threshold || drag.velocity > 0.65);
     setDragging(false);
-    setDragY(0);
-    if (travel > threshold || travel / elapsed > 0.65) setOpen(false);
+    if (reduced) {
+      if (dismiss) finishClose();
+      else resetSheetStyles();
+      return;
+    }
+    if (dismiss) {
+      closingRef.current = true;
+      setClosing(true);
+      sheet.style.transition =
+        "transform 200ms cubic-bezier(0.32, 0.72, 0, 1)";
+      sheet.style.transform = `translate3d(0, ${height}px, 0)`;
+      if (scrim) {
+        scrim.style.transition = "opacity 180ms ease";
+        scrim.style.opacity = "0";
+      }
+      closeTimerRef.current = window.setTimeout(finishClose, 230);
+      return;
+    }
+    sheet.style.transition =
+      "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
+    sheet.style.transform = "translate3d(0, 0, 0)";
+    if (scrim) {
+      scrim.style.transition = "opacity 200ms ease";
+      scrim.style.opacity = "1";
+    }
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      if (!closingRef.current) resetSheetStyles();
+    }, 260);
   };
 
   return (
@@ -119,17 +281,18 @@ export default function AgentModelPicker({
             <div
               className="agents-model-sheet-backdrop"
               role="presentation"
-              style={{
-                backgroundColor: `rgba(0, 0, 0, ${Math.max(0.2, 0.55 - dragY / 900)})`,
-              }}
               onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setOpen(false);
+                if (event.target === event.currentTarget) closeSheet();
               }}
             >
               <div
+                ref={scrimRef}
+                className="agents-model-sheet-scrim"
+                aria-hidden="true"
+              />
+              <div
                 ref={sheetRef}
-                className={`agents-model-sheet${dragging ? " dragging" : ""}`}
-                style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+                className={`agents-model-sheet${dragging ? " dragging" : ""}${closing ? " closing" : ""}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Select model"
@@ -149,7 +312,7 @@ export default function AgentModelPicker({
                     </div>
                     <IconButton
                       label="Close model picker"
-                      onClick={() => setOpen(false)}
+                      onClick={closeSheet}
                     >
                       <X size={17} />
                     </IconButton>
