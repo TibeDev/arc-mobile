@@ -20,8 +20,6 @@ export function createWebSocketTransport(
   let reconnectTimer: number | null = null;
   let closedByUser = false;
 
-  const url = websocketUrl();
-
   const failPending = (message: string) => {
     for (const entry of pending.values()) entry.reject(new Error(message));
     pending.clear();
@@ -43,7 +41,7 @@ export function createWebSocketTransport(
     }
     if (opening) return opening;
     opening = new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(websocketUrl());
       socket = ws;
       ws.onopen = () => {
         opening = null;

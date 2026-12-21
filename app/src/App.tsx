@@ -35,7 +35,11 @@ type Screen =
       bootstrap: Bootstrap;
       refreshId: number;
     }
-  | { kind: "offline"; environment: SavedEnvironment | null };
+  | {
+      kind: "offline";
+      environment: SavedEnvironment | null;
+      unauthorized: boolean;
+    };
 
 function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
@@ -63,7 +67,11 @@ export default function App() {
       const result = await resolveEnvironment(environment);
       if (!result.ok) {
         setError(result.reason);
-        setScreen({ kind: "offline", environment });
+        setScreen({
+          kind: "offline",
+          environment,
+          unauthorized: result.unauthorized,
+        });
         return;
       }
       if (
@@ -137,7 +145,11 @@ export default function App() {
   useEffect(() => {
     if (screen.kind !== "loading") return;
     const timer = window.setTimeout(() => {
-      setScreen({ kind: "offline", environment: environmentRef.current });
+      setScreen({
+        kind: "offline",
+        environment: environmentRef.current,
+        unauthorized: false,
+      });
     }, 12000);
     return () => window.clearTimeout(timer);
   }, [screen.kind]);
@@ -302,18 +314,32 @@ export default function App() {
             {error || guidance.body}
           </p>
           <div className="onboarding-actions">
-            <button
-              type="button"
-              className="onboarding-button"
-              disabled={busy}
-              onClick={() => {
-                const environment = screen.environment;
-                if (environment) void connect(environment);
-                else setScreen({ kind: "pair", cancel: null });
-              }}
-            >
-              Retry
-            </button>
+            {screen.unauthorized ? (
+              <button
+                type="button"
+                className="onboarding-button"
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setScreen({ kind: "pair", cancel: screen.environment });
+                }}
+              >
+                Scan new QR code
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="onboarding-button"
+                disabled={busy}
+                onClick={() => {
+                  const environment = screen.environment;
+                  if (environment) void connect(environment);
+                  else setScreen({ kind: "pair", cancel: null });
+                }}
+              >
+                Retry
+              </button>
+            )}
             <button
               type="button"
               className="onboarding-button onboarding-button--secondary"
