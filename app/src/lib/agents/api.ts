@@ -14,6 +14,7 @@ import type {
   AgentSubagentDetail,
   AgentThread,
   AgentThreadDetail,
+  AgentTerminalSnapshot,
   AgentThreadSummary,
   AgentThreadUpdate,
   GithubCliStatus,
@@ -84,6 +85,8 @@ export const agentsApi = {
       text,
       model: model ?? null,
     }),
+  terminalSnapshot: (threadId: string) =>
+    invoke<AgentTerminalSnapshot>("agent_terminal_snapshot", { threadId }),
   interrupt: (threadId: string) =>
     invoke<void>("agent_thread_interrupt", { threadId }),
   models: (providerInstanceId: string) =>
@@ -132,6 +135,21 @@ export type AgentsEventHandlers = {
   onProviderStatus?: (status: ProviderStatus) => void;
   onNotice?: (notice: { kind?: string }) => void;
 };
+
+export async function subscribeTerminalUpdates(
+  threadId: string,
+  handler: (snapshot: AgentTerminalSnapshot) => void,
+): Promise<() => void> {
+  return listen<AgentTerminalSnapshot>("agent://terminal-updated", (payload) => {
+    if (payload.threadId === threadId) handler(payload);
+  });
+}
+
+export async function subscribeTerminalResync(
+  handler: () => void,
+): Promise<() => void> {
+  return listen<null>("remote://reconnected", () => handler());
+}
 
 export async function subscribeAgents(
   handlers: AgentsEventHandlers,

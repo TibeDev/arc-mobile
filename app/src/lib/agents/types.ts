@@ -7,9 +7,12 @@ export type AgentProject = {
   updatedAt: string;
 };
 
+export type AgentProviderKind = "protocol" | "terminal";
+
 export type AgentProviderInstance = {
   id: string;
-  driver: "opencode" | "codex" | "claude";
+  driver: string;
+  kind: AgentProviderKind;
   label: string;
   binaryPath?: string;
   configDir?: string;
@@ -198,6 +201,18 @@ export type AgentThreadDetail = {
   approvals: AgentApproval[];
   questions: AgentQuestion[];
   subagents: AgentSubagentSummary[];
+};
+
+export type AgentTerminalSnapshot = {
+  threadId: string;
+  sessionId: string;
+  status: "not-running" | "starting" | "running" | "stopped" | "error";
+  cwd: string;
+  command: string;
+  rows: number;
+  cols: number;
+  content: string;
+  error?: string;
 };
 
 export type AgentModel = {
