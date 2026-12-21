@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/arc-icon.svg" width="96" height="96" alt="Arc logo">
+</p>
+
 <h1 align="center">Arc Mobile</h1>
 
 <p align="center">Check and steer your Arc workspace from your phone.</p>

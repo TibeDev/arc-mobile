@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Arc app icon</title>
+  <rect width="256" height="256" rx="56" fill="#74b9f2"/>
+    <g fill="none" stroke-width="15">
+    <path d="M32 174A96 96 0 0 1 224 174" stroke="#141310"/>
+    <path d="M57 174A71 71 0 0 1 199 174" stroke="#ff4d00"/>
+    <path d="M82 174A46 46 0 0 1 174 174" stroke="#ffc900"/>
+  </g>
+  <circle cx="128" cy="174" r="10.5" fill="#fffdf7"/>
+</svg>
