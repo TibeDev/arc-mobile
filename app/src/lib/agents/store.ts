@@ -25,6 +25,12 @@ import type {
   ProviderStatus,
 } from "./types";
 
+export type AgentCatalog = {
+  agentOptions: AgentOption[];
+  commands: ProviderCommand[];
+  skills: ProviderSkill[];
+};
+
 export type AgentsState = {
   loaded: boolean;
   loading: boolean;
@@ -43,6 +49,7 @@ export type AgentsState = {
   agentOptions: AgentOption[];
   commands: ProviderCommand[];
   skills: ProviderSkill[];
+  catalogs: Record<string, AgentCatalog>;
   chatSeed: IssueChatSeed | null;
   composerSeed: ComposerSeed | null;
 };
@@ -65,25 +72,12 @@ const initialState: AgentsState = {
   agentOptions: [],
   commands: [],
   skills: [],
+  catalogs: {},
   chatSeed: null,
   composerSeed: null,
 };
 
 let state: AgentsState = initialState;
-
-function isTerminalProvider(providerId: string | undefined): boolean {
-  return (
-    state.providers.find((provider) => provider.id === providerId)?.kind ===
-    "terminal"
-  );
-}
-
-function threadHasMessages(providerId: string, items: AgentItem[]): boolean {
-  return isTerminalProvider(providerId)
-    ? items.length > 0
-    : items.some((item) => item.kind === "user");
-}
-
 let composerSeedId = 0;
 let syncGeneration = 0;
 let resyncPromise: Promise<void> | null = null;
@@ -207,7 +201,7 @@ function upsertThread(thread: AgentThreadUpdate) {
     hasMessages:
       existing?.hasMessages ||
       (state.detail?.thread.id === thread.id &&
-        threadHasMessages(thread.providerInstanceId, state.detail.items)),
+        state.detail.items.some((item) => item.kind === "user")),
     subagents: existing?.subagents ?? [],
     pendingApprovals:
       thread.pendingApprovals ??
@@ -262,12 +256,7 @@ function upsertItem(item: AgentItem) {
     });
     return;
   }
-  const providerId = state.threads.find((thread) => thread.id === threadId)
-    ?.providerInstanceId;
-  const threads =
-    item.kind === "user" || isTerminalProvider(providerId)
-      ? markHasMessages(threadId)
-      : state.threads;
+  const threads = item.kind === "user" ? markHasMessages(threadId) : state.threads;
   if (state.detail?.thread.id !== threadId) {
     if (threads !== state.threads) setState({ threads });
     return;
@@ -478,32 +467,59 @@ async function loadCatalog(providerId?: string, generation = syncGeneration) {
     : (state.providers.find((entry) => entry.id === state.status?.instanceId) ??
       state.providers[0]);
   if (!provider || !state.status?.running) return;
-  if (state.status.instanceId !== provider.id) return;
-  try {
-    const [models, agentOptions, commands, skills] = await Promise.all([
-      agentsApi.models(provider.id),
-      agentsApi.agents(provider.id),
-      agentsApi.commands(provider.id),
-      agentsApi.skills(provider.id),
-    ]);
-    if (generation !== syncGeneration) return;
-    setState({
-      models,
-      modelsByProvider: { ...state.modelsByProvider, [provider.id]: models },
-      agentOptions,
-      commands,
-      skills,
-    });
-  } catch {
-    if (generation !== syncGeneration) return;
-    setState({
-      models: [],
-      modelsByProvider: { ...state.modelsByProvider, [provider.id]: [] },
-      agentOptions: [],
-      commands: [],
-      skills: [],
-    });
-  }
+  const cached = state.modelsByProvider[provider.id];
+  const models = agentsApi.models(provider.id).then(
+    (loaded) => {
+      if (generation !== syncGeneration) return;
+      const keep = loaded.length === 0 && cached?.length ? cached : loaded;
+      setState({
+        models: state.detail?.thread.providerInstanceId === provider.id || state.status?.instanceId === provider.id ? keep : state.models,
+        modelsByProvider: { ...state.modelsByProvider, [provider.id]: keep },
+      });
+    },
+    (error: unknown) => {
+      if (generation !== syncGeneration) return;
+      if (!cached?.length) {
+        setState({
+          modelsByProvider: { ...state.modelsByProvider, [provider.id]: [] },
+        });
+      }
+      fail(error);
+    },
+  );
+  const catalog: AgentCatalog = state.catalogs[provider.id] ?? {
+    agentOptions: [],
+    commands: [],
+    skills: [],
+  };
+  const optional = <K extends keyof AgentCatalog>(
+    load: Promise<AgentCatalog[K]>,
+    key: K,
+  ) =>
+    load.then(
+      (value) => {
+        if (generation !== syncGeneration) return;
+        catalog[key] = value;
+        setState({
+          [key]: value,
+          catalogs: { ...state.catalogs, [provider.id]: { ...catalog } },
+        });
+      },
+      () => {
+        if (generation !== syncGeneration) return;
+        catalog[key] = state.catalogs[provider.id]?.[key] ?? ([] as AgentCatalog[K]);
+        setState({
+          [key]: catalog[key],
+          catalogs: { ...state.catalogs, [provider.id]: { ...catalog } },
+        });
+      },
+    );
+  await Promise.all([
+    models,
+    optional(agentsApi.agents(provider.id), "agentOptions"),
+    optional(agentsApi.commands(provider.id), "commands"),
+    optional(agentsApi.skills(provider.id), "skills"),
+  ]);
 }
 
 async function loadProjectsAndProviders(generation = syncGeneration) {
@@ -623,7 +639,10 @@ async function runResync(generation: number) {
       await store.openThread(state.activeThreadId);
     }
     if (generation !== syncGeneration) return;
-    if (status?.running) await loadCatalog(status.instanceId, generation);
+    const providerId = state.detail?.thread.providerInstanceId ?? status?.instanceId;
+    if (status?.running && providerId) {
+      await loadCatalog(providerId, generation);
+    }
   } catch (error) {
     if (generation === syncGeneration) fail(error);
   }
@@ -677,8 +696,8 @@ export const store = {
       // Keep the previous status.
     }
   },
-  async resync() {
-    if (resyncPromise) return resyncPromise;
+  async resync(force = false) {
+    if (resyncPromise && !force) return resyncPromise;
     const generation = ++syncGeneration;
     const task = runResync(generation).finally(() => {
       if (resyncPromise === task) resyncPromise = null;
@@ -806,10 +825,7 @@ export const store = {
           thread.id === threadId
             ? {
                 ...thread,
-                hasMessages: threadHasMessages(
-                  detail.thread.providerInstanceId,
-                  detail.items,
-                ),
+                hasMessages: detail.items.some((item) => item.kind === "user"),
                 pendingApprovals: counts.approvals,
                 pendingQuestions: counts.questions,
               }
@@ -870,8 +886,7 @@ export const store = {
     }
   },
   async ensureModels(providerId: string) {
-    if (!providerId || state.modelsByProvider[providerId]) return;
-    if (isTerminalProvider(providerId)) return;
+    if (!providerId || (state.modelsByProvider[providerId] && state.catalogs[providerId])) return;
     if (!state.status?.running || state.status.instanceId !== providerId) {
       await store.startProvider(providerId);
       return;
@@ -879,8 +894,13 @@ export const store = {
     await loadCatalog(providerId);
   },
   async loadProviderModels(providerId: string) {
-    if (!providerId || state.modelsByProvider[providerId]) return;
-    if (isTerminalProvider(providerId)) return;
+    if (!providerId) return;
+    if (state.providers.find((entry) => entry.id === providerId)?.kind === "terminal") return;
+    if (state.status?.running) {
+      await loadCatalog(providerId);
+      return;
+    }
+    if (state.modelsByProvider[providerId]) return;
     try {
       const models = await agentsApi.models(providerId);
       setState({
@@ -971,11 +991,7 @@ export const store = {
     });
     const providerId = state.threads.find((thread) => thread.id === threadId)
       ?.providerInstanceId;
-    const terminal = isTerminalProvider(providerId);
-    if (
-      !terminal &&
-      (!state.status?.running || state.status.instanceId !== providerId)
-    ) {
+    if (!state.status?.running || state.status.instanceId !== providerId) {
       await store.startProvider(providerId);
     }
     try {
@@ -983,10 +999,10 @@ export const store = {
       setState({ error: "" });
     } catch (error) {
       const message = errorMessage(error);
-      if (terminal) {
+      if (isMissingThreadError(error)) {
         setIdle(threadId);
-        fail(error);
-        throw error;
+        removeThread({ threadId });
+        return;
       }
       const providerFailure =
         /not running|unavailable|connection refused|health check|disconnected/i.test(

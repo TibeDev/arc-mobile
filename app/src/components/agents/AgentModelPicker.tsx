@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Search, X } from "lucide-react";
 import type { AgentModel, AgentProviderInstance } from "../../lib/agents/types";
-import { Button, Input } from "../../ui";
+import { Button, IconButton, Input } from "../../ui";
 import ProviderIcon from "./ProviderIcon";
-import usePopoverMaxHeight from "./usePopoverMaxHeight";
 
 export default function AgentModelPicker({
   providers,
@@ -11,6 +11,7 @@ export default function AgentModelPicker({
   onProviderChange,
   models,
   modelKey,
+  variant = "",
   onModelChange,
   providerRunning,
 }: {
@@ -19,29 +20,20 @@ export default function AgentModelPicker({
   onProviderChange: (providerId: string) => void;
   models: AgentModel[];
   modelKey: string;
-  onModelChange: (key: string) => void;
+  variant?: string;
+  onModelChange: (key: string, variant?: string) => void;
   providerRunning: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const maxHeight = usePopoverMaxHeight(open, rootRef);
-  const selected = models.find(
-    (model) => `${model.providerID}/${model.modelID}` === modelKey,
-  );
-  const provider = providers.find((entry) => entry.id === providerId);
-  const terminal = provider?.kind === "terminal";
   const protocolProviders = providers.filter(
     (entry) => entry.kind !== "terminal",
   );
-  const terminalProviders = providers.filter(
-    (entry) => entry.kind === "terminal",
+  const provider = protocolProviders.find((entry) => entry.id === providerId);
+  const selected = models.find(
+    (model) => `${model.providerID}/${model.modelID}` === modelKey,
   );
-  const fallbackName = terminal
-    ? provider.label
-    : modelKey
-      ? modelKey.split("/").pop()
-      : "";
+  const fallbackName = modelKey ? modelKey.split("/").pop() : "";
   const filtered = models.filter((model) =>
     `${model.name} ${model.providerName}`
       .toLowerCase()
@@ -50,80 +42,152 @@ export default function AgentModelPicker({
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    window.addEventListener("mousedown", onPointerDown, true);
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown, true);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const choose = (key: string) => {
-    onModelChange(key);
+  const choose = (key: string, nextVariant?: string) => {
+    onModelChange(key, nextVariant);
     setOpen(false);
   };
 
   return (
-    <div className="agents-model-picker" ref={rootRef}>
+    <div className="agents-model-picker">
       <Button
         variant="ghost"
         size="sm"
         className="agents-model-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={selected?.name || fallbackName || "Select model"}
-        onClick={() => setOpen((value) => !value)}
+        title={
+          selected?.name
+            ? `${selected.name}${variant ? ` · ${variant}` : ""}`
+            : fallbackName || "Select model"
+        }
+        onClick={() => setOpen(true)}
       >
         <ProviderIcon driver={provider?.driver ?? "opencode"} />
-        <span>{selected?.name || fallbackName || "Select model"}</span>
+        <span>
+          {selected?.name || fallbackName || "Select model"}
+          {variant ? <em className="agents-model-variant-badge">{variant}</em> : null}
+        </span>
       </Button>
-      {open ? (
-        <div
-          className="agents-model-popover"
-          role="dialog"
-          aria-label="Model"
-          style={maxHeight ? { maxHeight } : undefined}
-        >
-          <div className="agents-model-popover-main">
-            {terminal ? (
-              <p className="agents-model-empty">
-                {provider.label} picks its model in its own terminal.
-              </p>
-            ) : (
-              <>
+      {open
+        ? createPortal(
+            <div
+              className="agents-model-sheet-backdrop"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setOpen(false);
+              }}
+            >
+              <div
+                className="agents-model-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Select model"
+              >
+                <div className="agents-model-sheet-handle" aria-hidden="true" />
+                <header className="agents-model-sheet-header">
+                  <div>
+                    <h2>Select model</h2>
+                    {provider ? <p>{provider.label}</p> : null}
+                  </div>
+                  <IconButton
+                    label="Close model picker"
+                    onClick={() => setOpen(false)}
+                  >
+                    <X size={17} />
+                  </IconButton>
+                </header>
                 <label className="agents-model-search">
-                  <Search size={14} />
+                  <Search size={15} />
                   <Input
-                    autoFocus
                     type="text"
                     value={query}
-                    placeholder="Search models..."
+                    placeholder="Search models"
                     onChange={(event) => setQuery(event.target.value)}
                   />
                 </label>
-                <div className="agents-model-popover-list">
+                {protocolProviders.length > 1 ? (
+                  <div
+                    className="agents-model-sheet-providers"
+                    role="tablist"
+                    aria-label="Provider"
+                  >
+                    {protocolProviders.map((entry) => (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={entry.id === providerId}
+                        key={entry.id}
+                        className={`agents-model-sheet-provider${entry.id === providerId ? " selected" : ""}`}
+                        onClick={() => {
+                          onProviderChange(entry.id);
+                          setQuery("");
+                        }}
+                      >
+                        <ProviderIcon driver={entry.driver} size={15} />
+                        {entry.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="agents-model-sheet-list">
                   {filtered.map((model) => {
                     const key = `${model.providerID}/${model.modelID}`;
                     const active = key === modelKey;
+                    const modelVariants = model.variants ?? [];
                     return (
-                      <button
-                        type="button"
-                        key={key}
-                        className={`agents-model-option${active ? " selected" : ""}`}
-                        onClick={() => choose(key)}
-                      >
-                        <span>
-                          {model.name}
-                          <small>{model.providerName}</small>
-                        </span>
-                        {active ? <Check size={15} /> : null}
-                      </button>
+                      <div className="agents-model-row" key={key}>
+                        <button
+                          type="button"
+                          className={`agents-model-option${active ? " selected" : ""}`}
+                          onClick={() => {
+                            if (modelVariants.length) {
+                              onModelChange(
+                                key,
+                                active && modelVariants.includes(variant)
+                                  ? variant
+                                  : undefined,
+                              );
+                            } else {
+                              choose(key);
+                            }
+                          }}
+                        >
+                          <ProviderIcon driver={provider?.driver ?? "opencode"} size={16} />
+                          <span>
+                            {model.name}
+                            <small>{model.providerName}</small>
+                          </span>
+                          {active ? <Check size={16} /> : null}
+                        </button>
+                        {active && modelVariants.length ? (
+                          <div className="agents-model-variants" aria-label="Variant">
+                            <button
+                              type="button"
+                              className={`agents-model-variant${!variant ? " selected" : ""}`}
+                              onClick={() => choose(key)}
+                            >
+                              Default
+                            </button>
+                            {modelVariants.map((entry) => (
+                              <button
+                                type="button"
+                                key={entry}
+                                className={`agents-model-variant${variant === entry ? " selected" : ""}`}
+                                onClick={() => choose(key, entry)}
+                              >
+                                {entry}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
                     );
                   })}
                   {filtered.length === 0 ? (
@@ -132,53 +196,11 @@ export default function AgentModelPicker({
                     </p>
                   ) : null}
                 </div>
-              </>
-            )}
-          </div>
-          <div className="agents-model-popover-providers">
-            <h4>Provider</h4>
-            {protocolProviders.map((entry) => (
-              <button
-                type="button"
-                key={entry.id}
-                className={entry.id === providerId ? "selected" : ""}
-                onClick={() => {
-                  onProviderChange(entry.id);
-                  setQuery("");
-                }}
-              >
-                <span>
-                  <ProviderIcon driver={entry.driver} size={15} />
-                  {entry.label}
-                </span>
-                {entry.id === providerId ? <Check size={15} /> : null}
-              </button>
-            ))}
-            {terminalProviders.length ? (
-              <>
-                <h4>Terminal</h4>
-                {terminalProviders.map((entry) => (
-                  <button
-                    type="button"
-                    key={entry.id}
-                    className={entry.id === providerId ? "selected" : ""}
-                    onClick={() => {
-                      onProviderChange(entry.id);
-                      setQuery("");
-                    }}
-                  >
-                    <span>
-                      <ProviderIcon driver={entry.driver} size={15} />
-                      {entry.label}
-                    </span>
-                    {entry.id === providerId ? <Check size={15} /> : null}
-                  </button>
-                ))}
-              </>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

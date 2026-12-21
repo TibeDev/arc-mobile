@@ -11,17 +11,16 @@ import type {
   AgentThreadDetail,
   ComposerSeed,
   OpenInEditor,
-  ProviderCommand,
-  ProviderSkill,
   ProviderStatus,
 } from "../../lib/agents/types";
 import { store } from "../../lib/agents/store";
+import type { AgentCatalog } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
 import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
+import ProviderIcon from "./ProviderIcon";
 import AgentTranscript from "./AgentTranscript";
-import AgentTerminalView from "./AgentTerminalView";
 
 
 function formatWorked(startedAt: string, endedAt: string): string {
@@ -46,8 +45,7 @@ export default function AgentConversation({
   providers,
   status,
   modelsByProvider,
-  commands,
-  skills,
+  catalogs,
   editorWorkspace,
   dirtyPaths,
   confirmDirtyFiles,
@@ -70,8 +68,7 @@ export default function AgentConversation({
   providers: AgentProviderInstance[];
   status: ProviderStatus | null;
   modelsByProvider: Record<string, AgentModel[]>;
-  commands: ProviderCommand[];
-  skills: ProviderSkill[];
+  catalogs: Record<string, AgentCatalog>;
   editorWorkspace: string;
   dirtyPaths: string[];
   confirmDirtyFiles: boolean;
@@ -85,11 +82,13 @@ export default function AgentConversation({
   const [modelKey, setModelKey] = useState(
     thread.model ? `${thread.model.providerID}/${thread.model.modelID}` : "",
   );
+  const [variant, setVariant] = useState(thread.model?.variant ?? "");
   useEffect(() => {
     setProviderId(thread.providerInstanceId);
     setModelKey(
       thread.model ? `${thread.model.providerID}/${thread.model.modelID}` : "",
     );
+    setVariant(thread.model?.variant ?? "");
   }, [thread.id, thread.model, thread.providerInstanceId]);
   useEffect(() => {
     setHandoffActive(false);
@@ -105,17 +104,8 @@ export default function AgentConversation({
   const conversationModels = modelsByProvider[thread.providerInstanceId] ?? [];
   const providerChanged = providerId !== thread.providerInstanceId;
   const selectedProvider = providers.find((entry) => entry.id === providerId);
-  const currentProvider = providers.find(
-    (entry) => entry.id === thread.providerInstanceId,
-  );
   const terminalProvider =
     selectedProvider?.kind === "terminal" ? selectedProvider : undefined;
-  const started = detail.items.length > 0;
-  const composerProviders = started
-    ? currentProvider?.kind === "terminal"
-      ? providers.filter((entry) => entry.id === thread.providerInstanceId)
-      : providers.filter((entry) => entry.kind !== "terminal")
-    : providers;
   const activeRun = [...detail.runs]
     .reverse()
     .find((run) =>
@@ -186,7 +176,13 @@ export default function AgentConversation({
     const model = models.find(
       (entry) => `${entry.providerID}/${entry.modelID}` === modelKey,
     );
-    if (model) return { providerID: model.providerID, modelID: model.modelID };
+    if (model) {
+      return {
+        providerID: model.providerID,
+        modelID: model.modelID,
+        ...(variant && model.variants?.includes(variant) ? { variant } : {}),
+      };
+    }
     return providerChanged ? undefined : thread.model;
   })();
 
@@ -263,37 +259,27 @@ export default function AgentConversation({
           </div>
           <AgentTranscript items={child.items} />
         </>
+      ) : terminalProvider ? (
+        <section className="agents-empty-conversation">
+          <ProviderIcon driver={terminalProvider.driver} size={28} />
+          <h2>{terminalProvider.label}</h2>
+          <p>
+            {terminalProvider.label} chats run in a terminal on the desktop.
+            Open this chat in Arc on your computer.
+          </p>
+        </section>
       ) : (
         <>
-          {terminalProvider ? (
-            <div className="agents-terminal-conversation">
-              <div className="agents-terminal-transcript">
-                <AgentTranscript
-                  items={detail.items}
-                  questions={detail.questions}
-                />
-              </div>
-              <div className="agents-terminal-live">
-                <AgentTerminalView
-                  threadId={thread.id}
-                  provider={terminalProvider}
-                  cwd={thread.worktreePath ?? projectPath}
-                  enabled={thread.providerInstanceId === terminalProvider.id}
-                />
-              </div>
-            </div>
-          ) : (
-            <AgentTranscript
-              items={detail.items}
-              questions={detail.questions}
-              activity={
-                busy
-                  ? { status: thread.uiStatus, elapsed, label: activity }
-                  : undefined
-              }
-              workedFor={busy ? "" : workedFor}
-            />
-          )}
+          <AgentTranscript
+            items={detail.items}
+            questions={detail.questions}
+            activity={
+              busy
+                ? { status: thread.uiStatus, elapsed, label: activity }
+                : undefined
+            }
+            workedFor={busy ? "" : workedFor}
+          />
           {pending.length ? (
             <div className="agents-pending">
               {pending.map((entry) =>
@@ -325,9 +311,9 @@ export default function AgentConversation({
         onSend={(text) => void send(text)}
         onStop={() => void store.interrupt(thread.id)}
         busy={busy}
-        commands={commands}
-        skills={skills}
-        providers={composerProviders}
+        commands={catalogs[providerId]?.commands ?? []}
+        skills={catalogs[providerId]?.skills ?? []}
+        providers={providers}
         providerId={providerId}
         projectPath={projectPath}
         onProviderChange={(nextProviderId) => {
@@ -342,20 +328,30 @@ export default function AgentConversation({
         }}
         models={models}
         modelKey={modelKey}
+        variant={variant}
         permissionMode={thread.permissionMode}
         onPermissionModeChange={(mode) =>
           void store.setThreadPermissionMode(thread.id, mode)
         }
-        onModelChange={(key) => {
-          setModelKey(key);
-          if (providerChanged) return;
-          const model = models.find(
+        onModelChange={(key, nextVariant) => {
+          const nextModel = models.find(
             (entry) => `${entry.providerID}/${entry.modelID}` === key,
           );
+          const nextVariantValue =
+            nextVariant && nextModel?.variants?.includes(nextVariant)
+              ? nextVariant
+              : "";
+          setModelKey(key);
+          setVariant(nextVariantValue);
+          if (providerChanged) return;
           void store.setThreadModel(
             thread.id,
-            model
-              ? { providerID: model.providerID, modelID: model.modelID }
+            nextModel
+              ? {
+                  providerID: nextModel.providerID,
+                  modelID: nextModel.modelID,
+                  ...(nextVariantValue ? { variant: nextVariantValue } : {}),
+                }
               : null,
           );
         }}

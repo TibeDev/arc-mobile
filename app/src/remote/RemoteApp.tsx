@@ -90,7 +90,7 @@ export default function RemoteApp({
   }, []);
 
   useEffect(() => {
-    if (store.getSnapshot().loaded) void store.resync();
+    if (store.getSnapshot().loaded) void store.resync(true);
   }, []);
 
   useEffect(() => {
@@ -143,14 +143,14 @@ export default function RemoteApp({
     if (connection === "closed") wasClosed.current = true;
     if (connection === "open" && wasClosed.current) {
       wasClosed.current = false;
-      void store.resync();
+      void store.resync(true);
     }
   }, [connection]);
 
   useEffect(() => {
     let dispose: (() => void) | undefined;
     void listen("remote://reconnected", () => {
-      void store.resync();
+      void store.resync(true);
     }).then((next) => {
       dispose = next;
     });
@@ -158,9 +158,15 @@ export default function RemoteApp({
   }, [session]);
 
   useEffect(() => {
-    const resync = () => void store.resync();
+    const resync = () => {
+      if (document.visibilityState === "visible") void store.resync(true);
+    };
     window.addEventListener("focus", resync);
-    return () => window.removeEventListener("focus", resync);
+    document.addEventListener("visibilitychange", resync);
+    return () => {
+      window.removeEventListener("focus", resync);
+      document.removeEventListener("visibilitychange", resync);
+    };
   }, []);
 
   const enabledProviderIds = useMemo(() => {

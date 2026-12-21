@@ -156,6 +156,7 @@ export default function AgentComposer({
   projectPath,
   models,
   modelKey,
+  variant = "",
   onModelChange,
   permissionMode,
   onPermissionModeChange,
@@ -175,7 +176,8 @@ export default function AgentComposer({
   projectPath: string;
   models: AgentModel[];
   modelKey: string;
-  onModelChange: (key: string) => void;
+  variant?: string;
+  onModelChange: (key: string, variant?: string) => void;
   permissionMode: AgentPermissionMode;
   onPermissionModeChange: (mode: AgentPermissionMode) => void;
   providerRunning: boolean;
@@ -800,6 +802,7 @@ export default function AgentComposer({
               onProviderChange={onProviderChange}
               models={models}
               modelKey={modelKey}
+              variant={variant}
               onModelChange={onModelChange}
               providerRunning={providerRunning}
             />

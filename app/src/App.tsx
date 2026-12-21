@@ -102,7 +102,7 @@ export default function App() {
         current.route.url === result.route.url
       ) {
         reconnectTransport();
-        void store.resync();
+        void store.resync(true);
         setError("");
         return;
       }

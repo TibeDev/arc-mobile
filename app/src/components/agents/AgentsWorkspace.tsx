@@ -158,8 +158,9 @@ export default function AgentsWorkspace({
       void store.stopProvider();
     };
   }, [stopProviderOnUnmount]);
-  const enabledProviders = state.providers.filter((provider) =>
-    enabledProviderIds.includes(provider.id),
+  const enabledProviders = state.providers.filter(
+    (provider) =>
+      enabledProviderIds.includes(provider.id) && provider.kind !== "terminal",
   );
   const defaultProviderId = enabledProviders[0]?.id || "";
 
@@ -170,9 +171,9 @@ export default function AgentsWorkspace({
     (thread) => thread.id === state.activeThreadId,
   );
   const conversationProviderId = state.detail?.thread.providerInstanceId;
-  const baseProviders = enabledProviders.length
+  const baseProviders = (enabledProviders.length
     ? enabledProviders
-    : state.providers;
+    : state.providers.filter((provider) => provider.kind !== "terminal"));
   const conversationProviders =
     conversationProviderId &&
     !baseProviders.some((provider) => provider.id === conversationProviderId)
@@ -380,8 +381,7 @@ export default function AgentsWorkspace({
             providers={conversationProviders}
             status={state.status}
             modelsByProvider={state.modelsByProvider}
-            commands={state.commands}
-            skills={state.skills}
+            catalogs={state.catalogs}
             editorWorkspace={editorWorkspace}
             dirtyPaths={editorDirtyPaths}
             confirmDirtyFiles={confirmDirtyFiles}

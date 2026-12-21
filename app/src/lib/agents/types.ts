@@ -7,12 +7,10 @@ export type AgentProject = {
   updatedAt: string;
 };
 
-export type AgentProviderKind = "protocol" | "terminal";
-
 export type AgentProviderInstance = {
   id: string;
-  driver: string;
-  kind: AgentProviderKind;
+  driver: "opencode" | "codex" | "claude";
+  kind?: "protocol" | "terminal";
   label: string;
   binaryPath?: string;
   configDir?: string;
@@ -22,6 +20,7 @@ export type AgentProviderInstance = {
 export type AgentModelRef = {
   providerID: string;
   modelID: string;
+  variant?: string;
 };
 
 export type AgentUiStatus = "idle" | "working" | "needs-input" | "done" | "error";
@@ -203,24 +202,13 @@ export type AgentThreadDetail = {
   subagents: AgentSubagentSummary[];
 };
 
-export type AgentTerminalSnapshot = {
-  threadId: string;
-  sessionId: string;
-  status: "not-running" | "starting" | "running" | "stopped" | "error";
-  cwd: string;
-  command: string;
-  rows: number;
-  cols: number;
-  content: string;
-  error?: string;
-};
-
 export type AgentModel = {
   providerID: string;
   modelID: string;
   name: string;
   providerName: string;
   contextWindow?: number;
+  variants?: string[];
 };
 
 export type AgentOption = {
