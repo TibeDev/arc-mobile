@@ -11,11 +11,10 @@ import type {
   AgentThreadDetail,
   ComposerSeed,
   OpenInEditor,
-  ProviderCommand,
-  ProviderSkill,
   ProviderStatus,
 } from "../../lib/agents/types";
-import { store } from "../../lib/agents/store";
+import { store, sourceOfId } from "../../lib/agents/store";
+import type { AgentCatalog } from "../../lib/agents/store";
 import { ensureProjectTrusted } from "../../lib/agents/trust";
 import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer";
@@ -45,13 +44,12 @@ export default function AgentConversation({
   providers,
   status,
   modelsByProvider,
-  commands,
-  skills,
   editorWorkspace,
   dirtyPaths,
   confirmDirtyFiles,
   onSaveAllDirty,
   seed = null,
+  catalogs,
 }: {
   detail: AgentThreadDetail;
   subagentDetail: AgentSubagentDetail | null;
@@ -69,8 +67,7 @@ export default function AgentConversation({
   providers: AgentProviderInstance[];
   status: ProviderStatus | null;
   modelsByProvider: Record<string, AgentModel[]>;
-  commands: ProviderCommand[];
-  skills: ProviderSkill[];
+  catalogs: Record<string, AgentCatalog>;
   editorWorkspace: string;
   dirtyPaths: string[];
   confirmDirtyFiles: boolean;
@@ -100,6 +97,16 @@ export default function AgentConversation({
       setHandoffActive(false);
     }
   }, [detail.items.length, handoffActive]);
+  useEffect(() => {
+    if (!providerId) return;
+    void store.ensureModels(
+      providerId,
+      sourceOfId(providerId) ??
+        thread.sourceId ??
+        sourceOfId(thread.id) ??
+        sourceOfId(thread.projectId),
+    );
+  }, [thread.id, providerId, thread.sourceId, thread.projectId]);
   const models = modelsByProvider[providerId] ?? [];
   const conversationModels = modelsByProvider[thread.providerInstanceId] ?? [];
   const providerChanged = providerId !== thread.providerInstanceId;
@@ -293,8 +300,8 @@ export default function AgentConversation({
         onSend={(text) => void send(text)}
         onStop={() => void store.interrupt(thread.id)}
         busy={busy}
-        commands={commands}
-        skills={skills}
+        commands={catalogs[providerId]?.commands ?? []}
+        skills={catalogs[providerId]?.skills ?? []}
         providers={providers}
         providerId={providerId}
         projectPath={projectPath}
@@ -306,7 +313,13 @@ export default function AgentConversation({
               ? `${thread.model.providerID}/${thread.model.modelID}`
               : "",
           );
-          void store.loadProviderModels(nextProviderId);
+          void store.ensureModels(
+            nextProviderId,
+            sourceOfId(nextProviderId) ??
+              thread.sourceId ??
+              sourceOfId(thread.id) ??
+              sourceOfId(thread.projectId),
+          );
         }}
         models={models}
         modelKey={modelKey}
