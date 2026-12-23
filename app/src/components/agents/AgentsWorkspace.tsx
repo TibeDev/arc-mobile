@@ -68,6 +68,7 @@ export default function AgentsWorkspace({
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+  const [freshDrafts, setFreshDrafts] = useState<Record<string, string>>({});
   const drag = useRef({
     startX: 0,
     startWidth: 0,
@@ -81,10 +82,6 @@ export default function AgentsWorkspace({
       ? narrowSidebarOpen
       : !sidebarHidden
     : !sidebarHidden;
-  const hideSidebar = () => {
-    if (narrow && showSidebarToggle) setNarrowSidebarOpen(false);
-    else onSidebarHiddenChange(true);
-  };
   const closeNarrowSidebar = () => {
     if (!narrow) return;
     if (showSidebarToggle) setNarrowSidebarOpen(false);
@@ -252,6 +249,26 @@ export default function AgentsWorkspace({
     return threadId;
   };
 
+  const openFreshChat = async (projectId: string): Promise<string | null> => {
+    const from = store.getSnapshot().activeProjectId;
+    const moving = Boolean(from && from !== projectId);
+    const draft = moving && from ? freshDrafts[from] : undefined;
+    if (moving && from && draft) {
+      setFreshDrafts((current) => {
+        const { [from]: _moved, ...rest } = current;
+        return { ...rest, [projectId]: draft };
+      });
+    }
+    const threadId = await createThreadFor(projectId);
+    if (!threadId && moving && from && draft) {
+      setFreshDrafts((current) => {
+        const { [projectId]: _moved, ...rest } = current;
+        return { ...rest, [from]: draft };
+      });
+    }
+    return threadId;
+  };
+
   const startSeededChat = useEffectEvent(async (seed: IssueChatSeed) => {
     await store.ensureLoaded();
     const threadId = await createThreadFor(seed.projectId);
@@ -287,13 +304,6 @@ export default function AgentsWorkspace({
         className={`agents-workspace-body ${sidebarOpen ? "" : "agents-workspace-body-sidebar-hidden"}`}
         style={{ "--agents-sidebar-width": `${currentSidebarWidth}px` } as CSSProperties}
       >
-        {narrow && sidebarOpen && !collapsedDuringDrag ? (
-          <div
-            className="agents-scrim"
-            aria-hidden="true"
-            onClick={hideSidebar}
-          />
-        ) : null}
         {sidebarOpen && !collapsedDuringDrag ? (
           <AgentSidebar
             projects={state.projects}
@@ -317,7 +327,7 @@ export default function AgentsWorkspace({
             }
             onRevealProject={onRevealProject}
             allowWorktreeOpen={allowWorktreeOpen}
-            onNewThread={(projectId) => void createThreadFor(projectId)}
+            onNewThread={(projectId) => void openFreshChat(projectId)}
             openInEditor={openInEditor}
             onOpenThread={(threadId) => {
               void store.openThread(threadId);
@@ -356,6 +366,16 @@ export default function AgentsWorkspace({
             project={activeProject}
             projectName={activeProject.name}
             projectPath={activeProject.path}
+            projects={state.projects}
+            onSwitchProject={(projectId) => void openFreshChat(projectId)}
+            initialDraft={freshDrafts[activeProject.id] ?? ""}
+            onDraftChange={(text) =>
+              setFreshDrafts((current) => {
+                if (text) return { ...current, [activeProject.id]: text };
+                const { [activeProject.id]: _removed, ...rest } = current;
+                return rest;
+              })
+            }
             sidebarOpen={sidebarOpen}
             onToggleSidebar={
               showSidebarToggle

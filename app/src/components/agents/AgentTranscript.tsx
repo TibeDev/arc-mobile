@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Copy, Info, Wrench } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Copy, Info, Wrench } from "lucide-react";
 import { Button } from "../../ui";
 import type {
   AgentItem,
@@ -32,17 +32,85 @@ function ToolItem({ item }: { item: AgentItem }) {
       </header>
       {item.input !== undefined && item.input !== null ? (
         <details>
-          <summary>Input</summary>
+          <summary>
+            <ChevronRight
+              size={14}
+              className="agents-disclosure-chevron"
+              aria-hidden="true"
+            />
+            Input
+          </summary>
           <pre>{formatValue(item.input)}</pre>
         </details>
       ) : null}
       {item.output !== undefined && item.output !== null ? (
         <details>
-          <summary>Output</summary>
+          <summary>
+            <ChevronRight
+              size={14}
+              className="agents-disclosure-chevron"
+              aria-hidden="true"
+            />
+            Output
+          </summary>
           <pre>{formatValue(item.output)}</pre>
         </details>
       ) : null}
     </article>
+  );
+}
+
+function formatElapsed(seconds: number): string {
+  const safe = Math.max(1, Math.floor(seconds));
+  if (safe < 60) return `${safe} second${safe === 1 ? "" : "s"}`;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const rest = safe % 60;
+  const parts: string[] = [];
+  if (hours) parts.push(`${hours} hour${hours === 1 ? "" : "s"}`);
+  if (minutes) parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`);
+  if (rest && !hours) parts.push(`${rest} second${rest === 1 ? "" : "s"}`);
+  return parts.join(" ") || "1 minute";
+}
+
+function activityLabel(items: AgentItem[]): string {
+  const tools = items.filter((item) => item.kind === "tool");
+  const reasoning = items.some((item) => Boolean(item.reasoning));
+  if (tools.some((item) => (item.status ?? "running") === "running")) {
+    return "Working";
+  }
+  const toolText =
+    tools.length === 0
+      ? ""
+      : `${tools.length} tool${tools.length === 1 ? "" : "s"}`;
+  if (reasoning && toolText) return `Reasoning + ${toolText}`;
+  if (reasoning) return "Reasoning";
+  return toolText || "Activity";
+}
+
+function ActivityGroup({ items }: { items: AgentItem[] }) {
+  return (
+    <details className="agents-activity-group">
+      <summary>
+        <ChevronRight
+          size={14}
+          className="agents-disclosure-chevron"
+          aria-hidden="true"
+        />
+        {activityLabel(items)}
+      </summary>
+      <div className="agents-activity-group-body">
+        {items.map((item) =>
+          item.kind === "tool" ? (
+            <ToolItem key={item.id} item={item} />
+          ) : (
+            <p key={item.id} className="agents-activity-group-reasoning">
+              {item.reasoning}
+            </p>
+          ),
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -82,12 +150,6 @@ function ItemView({ item }: { item: AgentItem }) {
   if (item.kind === "assistant") {
     return (
       <article className="agents-message agents-message-assistant">
-        {item.reasoning ? (
-          <details className="agents-reasoning">
-            <summary>Reasoning</summary>
-            <p>{item.reasoning}</p>
-          </details>
-        ) : null}
         {item.text ? <AgentMarkdown text={item.text} /> : null}
         {item.text ? (
           <div className="agents-message-actions">
@@ -157,6 +219,55 @@ export default function AgentTranscript({
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const hidden = Math.max(0, combined.length - 500);
   const visible = hidden ? combined.slice(hidden) : combined;
+  type TranscriptEntry =
+    | { kind: "item"; key: string; item: AgentItem }
+    | { kind: "question"; key: string; question: AgentQuestion }
+    | { kind: "activity"; key: string; items: AgentItem[] };
+  const entries: TranscriptEntry[] = [];
+  let group: AgentItem[] = [];
+  let groupKey = "";
+  const flushGroup = () => {
+    if (!group.length) return;
+    entries.push({ kind: "activity", key: groupKey, items: group });
+    group = [];
+  };
+  for (const entry of visible) {
+    if ("question" in entry) {
+      flushGroup();
+      entries.push({
+        kind: "question",
+        key: entry.key,
+        question: entry.question,
+      });
+      continue;
+    }
+    const { item } = entry;
+    if (item.kind === "tool") {
+      if (!group.length) groupKey = `activity:${entry.key}`;
+      group.push(item);
+      continue;
+    }
+    if (item.kind === "assistant") {
+      if (item.reasoning) {
+        if (!group.length) groupKey = `activity:${entry.key}`;
+        group.push(item);
+      }
+      const body =
+        item.text && item.text !== item.reasoning ? item.text : undefined;
+      if (body) {
+        flushGroup();
+        entries.push({
+          kind: "item",
+          key: entry.key,
+          item: { ...item, text: body, reasoning: undefined },
+        });
+      }
+      continue;
+    }
+    flushGroup();
+    entries.push({ kind: "item", key: entry.key, item });
+  }
+  flushGroup();
   return (
     <div
       className="agents-transcript"
@@ -169,23 +280,27 @@ export default function AgentTranscript({
           {hidden} earlier items are kept on disk.
         </p>
       ) : null}
-      {visible.map((entry) =>
-        "item" in entry ? (
-          <ItemView key={entry.key} item={entry.item} />
-        ) : (
-          <AgentQuestionCard
-            key={entry.key}
-            question={entry.question}
-            onRespond={() => undefined}
-            onReject={() => undefined}
-          />
-        ),
-      )}
+      {entries.map((entry) => {
+        if (entry.kind === "activity") {
+          return <ActivityGroup key={entry.key} items={entry.items} />;
+        }
+        if (entry.kind === "question") {
+          return (
+            <AgentQuestionCard
+              key={entry.key}
+              question={entry.question}
+              onRespond={() => undefined}
+              onReject={() => undefined}
+            />
+          );
+        }
+        return <ItemView key={entry.key} item={entry.item} />;
+      })}
       {activity ? (
         <div className="agents-activity" role="status">
           <AgentStatusDot status={activity.status} />
           <span>
-            Working for {activity.elapsed}s · {activity.label}
+            Working for {formatElapsed(activity.elapsed)} · {activity.label}
           </span>
         </div>
       ) : workedFor ? (
