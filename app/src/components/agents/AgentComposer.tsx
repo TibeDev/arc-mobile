@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, FileText, Mic, Paperclip, Square, X } from "lucide-react";
 import type {
   AgentContextUsage,
-  AgentModel,
   AgentPermissionMode,
   AgentProviderInstance,
   ProviderCommand,
@@ -152,10 +151,9 @@ export default function AgentComposer({
   skills,
   providers,
   providerId,
-  onProviderChange,
   projectPath,
-  models,
   modelKey,
+  variant = "",
   onModelChange,
   permissionMode,
   onPermissionModeChange,
@@ -163,6 +161,8 @@ export default function AgentComposer({
   contextUsage,
   contextWindow,
   seedText = null,
+  initialText = "",
+  onDraftChange,
 }: {
   onSend: (text: string) => void;
   onStop: () => void;
@@ -171,19 +171,24 @@ export default function AgentComposer({
   skills: ProviderSkill[];
   providers: AgentProviderInstance[];
   providerId: string;
-  onProviderChange: (providerId: string) => void;
   projectPath: string;
-  models: AgentModel[];
   modelKey: string;
-  onModelChange: (key: string) => void;
+  variant?: string;
+  onModelChange: (selection: {
+    providerId: string;
+    modelKey: string;
+    variant?: string;
+  }) => void;
   permissionMode: AgentPermissionMode;
   onPermissionModeChange: (mode: AgentPermissionMode) => void;
   providerRunning: boolean;
   contextUsage?: AgentContextUsage;
   contextWindow?: number;
   seedText?: { id: number; text: string } | null;
+  initialText?: string;
+  onDraftChange?: (text: string) => void;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialText);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const editorRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -194,6 +199,14 @@ export default function AgentComposer({
   const hasTauri = false;
   const speechAdapter = useSpeechToTextAdapter();
   const dictationRangeRef = useRef<Range | null>(null);
+  const initialDraftRef = useRef(initialText);
+
+  useLayoutEffect(() => {
+    const text = initialDraftRef.current;
+    const editor = editorRef.current;
+    if (!text || !editor) return;
+    editor.textContent = text;
+  }, []);
 
   const hints = useMemo(() => {
     const trimmed = value.trimStart();
@@ -223,7 +236,9 @@ export default function AgentComposer({
   }, [commands, skills, value]);
 
   const syncValue = () => {
-    setValue(editorRef.current?.innerText ?? "");
+    const next = editorRef.current?.innerText ?? "";
+    setValue(next);
+    onDraftChange?.(next);
   };
 
   const currentRange = () => {
@@ -515,6 +530,7 @@ export default function AgentComposer({
     editor.innerHTML = "";
     setValue("");
     applyAttachments([]);
+    onDraftChange?.("");
     onSend(paths.length ? `${text}\n\nAttached files:\n${paths.join("\n")}` : text);
   };
 
@@ -773,36 +789,30 @@ export default function AgentComposer({
               <Paperclip size={15} />
             </IconButton>
           )}
-          {speechAdapter && (
-            <IconButton
-              label={dictating ? "Stop dictation" : "Start dictation"}
-              className="agents-composer-mic"
-              active={dictating}
-              disabled={speech.state.phase === "stopping"}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                if (dictating) void speech.stop();
-                else startDictation();
-              }}
-            >
-              <Mic size={15} />
-            </IconButton>
-          )}
           <div className="agents-composer-controls">
-            <AgentBranchPicker root={projectPath} />
-            <AgentModePicker
-              mode={permissionMode}
-              onChange={onPermissionModeChange}
-            />
             <AgentModelPicker
               providers={providers}
               providerId={providerId}
-              onProviderChange={onProviderChange}
-              models={models}
               modelKey={modelKey}
+              variant={variant}
               onModelChange={onModelChange}
               providerRunning={providerRunning}
             />
+            {speechAdapter && (
+              <IconButton
+                label={dictating ? "Stop dictation" : "Start dictation"}
+                className="agents-composer-mic"
+                active={dictating}
+                disabled={speech.state.phase === "stopping"}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  if (dictating) void speech.stop();
+                  else startDictation();
+                }}
+              >
+                <Mic size={15} />
+              </IconButton>
+            )}
             {busy ? (
               <IconButton
                 label="Stop"
@@ -826,15 +836,22 @@ export default function AgentComposer({
           </div>
         </div>
       </div>
-      {contextText ? (
-        <div
-          className="agents-context-usage"
-          title={contextTitle}
-          aria-label={contextTitle}
-        >
-          {contextText}
-        </div>
-      ) : null}
+      <div className="agents-composer-footer">
+        {contextText ? (
+          <div
+            className="agents-context-usage"
+            title={contextTitle}
+            aria-label={contextTitle}
+          >
+            {contextText}
+          </div>
+        ) : null}
+        <AgentBranchPicker root={projectPath} />
+        <AgentModePicker
+          mode={permissionMode}
+          onChange={onPermissionModeChange}
+        />
+      </div>
     </div>
   );
 }

@@ -15,14 +15,14 @@ const MODES: Array<{
   hint: string;
   icon: typeof Shield;
 }> = [
-  { value: "supervised", label: "Supervised", hint: "Ask every time", icon: Shield },
+  { value: "supervised", label: "Ask every time", hint: "Ask every time", icon: Shield },
   {
     value: "smart",
-    label: "Smart Auto",
+    label: "Smart auto",
     hint: "Auto routine, ask sensitive",
     icon: Sparkles,
   },
-  { value: "yolo", label: "YOLO", hint: "Never ask", icon: Flame },
+  { value: "yolo", label: "Full access", hint: "Never ask", icon: Flame },
 ];
 
 export default function AgentModePicker({
