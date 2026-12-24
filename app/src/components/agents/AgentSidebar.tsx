@@ -451,7 +451,7 @@ export default function AgentSidebar({
     computers.length > 0
       ? computers.map((computer) => ({
           id: computer.id,
-          name: computer.name,
+          name: computer.name.trim() || "Arc computer",
           local: computer.local,
           direct: computer.direct,
           projects: visibleProjects.filter(

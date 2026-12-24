@@ -278,19 +278,8 @@
 }
 
 .agents-thread-sublist {
-  position: relative;
-  margin: 2px 0 2px 26px !important;
-  padding-left: 8px !important;
-}
-
-.agents-thread-sublist::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: var(--app-border);
+  margin: 2px 0 var(--space-xs) !important;
+  padding-left: 0 !important;
 }
 
 .agents-thread-sublist .agents-thread-button {
@@ -300,7 +289,7 @@
 }
 
 .agents-thread-sublist + .agents-archived-toggle {
-  margin-left: 36px;
+  margin-left: var(--space-sm);
 }
 
 .agents-chat-topbar {
@@ -2023,26 +2012,4 @@
 
 .agents-computer-chevron {
   flex: 0 0 auto;
-}
-
-.agents-computer-link-row {
-  list-style: none;
-  padding: var(--space-sm) var(--space-xs) 0;
-}
-
-.agents-computer-link {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--app-muted);
-  font: inherit;
-  font-size: var(--font-xs);
-  text-align: left;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.agents-computer-link:hover,
-.agents-computer-link:focus-visible {
-  color: var(--app-text);
 }
