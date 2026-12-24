@@ -73,6 +73,11 @@ let composerSeedId = 0;
 
 const subscribers = new Set<() => void>();
 let listenersStarted: Promise<void> | null = null;
+let ensureLoadedRequest: Promise<void> | null = null;
+let refreshThreadsRequest: Promise<void> | null = null;
+let refreshProjectsRequest: Promise<void> | null = null;
+const threadOpenRequests = new Map<string, Promise<AgentThreadDetail>>();
+const catalogRequests = new Map<string, Promise<void>>();
 
 function setState(patch: Partial<AgentsState>) {
   state = { ...state, ...patch };
@@ -304,28 +309,38 @@ async function loadCatalog(providerId?: string) {
       state.providers[0]);
   if (!provider || !state.status?.running) return;
   if (state.status.instanceId !== provider.id) return;
+  const pending = catalogRequests.get(provider.id);
+  if (pending) return pending;
+  const request = (async () => {
+    try {
+      const [models, agentOptions, commands, skills] = await Promise.all([
+        agentsApi.models(provider.id),
+        agentsApi.agents(provider.id),
+        agentsApi.commands(provider.id),
+        agentsApi.skills(provider.id),
+      ]);
+      setState({
+        models,
+        modelsByProvider: { ...state.modelsByProvider, [provider.id]: models },
+        agentOptions,
+        commands,
+        skills,
+      });
+    } catch {
+      setState({
+        models: [],
+        modelsByProvider: { ...state.modelsByProvider, [provider.id]: [] },
+        agentOptions: [],
+        commands: [],
+        skills: [],
+      });
+    }
+  })();
+  catalogRequests.set(provider.id, request);
   try {
-    const [models, agentOptions, commands, skills] = await Promise.all([
-      agentsApi.models(provider.id),
-      agentsApi.agents(provider.id),
-      agentsApi.commands(provider.id),
-      agentsApi.skills(provider.id),
-    ]);
-    setState({
-      models,
-      modelsByProvider: { ...state.modelsByProvider, [provider.id]: models },
-      agentOptions,
-      commands,
-      skills,
-    });
-  } catch {
-    setState({
-      models: [],
-      modelsByProvider: { ...state.modelsByProvider, [provider.id]: [] },
-      agentOptions: [],
-      commands: [],
-      skills: [],
-    });
+    await request;
+  } finally {
+    catalogRequests.delete(provider.id);
   }
 }
 
@@ -354,28 +369,39 @@ export const store = {
   },
   reset() {
     listenersStarted = null;
+    ensureLoadedRequest = null;
+    refreshThreadsRequest = null;
+    refreshProjectsRequest = null;
+    threadOpenRequests.clear();
+    catalogRequests.clear();
     state = initialState;
     for (const subscriber of subscribers) subscriber();
   },
-  async ensureLoaded() {
-    if (state.loaded || state.loading) return;
-    setState({ loading: true, error: "" });
-    try {
-      await startListeners();
-      await Promise.all([
-        loadProjectsAndProviders(),
-        store.refreshStatus(),
-      ]);
-      if (state.activeProjectId) {
-        await store.refreshThreads();
-        if (state.activeThreadId) await store.openThread(state.activeThreadId);
+  ensureLoaded() {
+    if (state.loaded) return Promise.resolve();
+    if (ensureLoadedRequest) return ensureLoadedRequest;
+    ensureLoadedRequest = (async () => {
+      setState({ loading: true, error: "" });
+      try {
+        await startListeners();
+        await Promise.all([
+          loadProjectsAndProviders(),
+          store.refreshStatus(),
+        ]);
+        if (state.activeProjectId) {
+          await store.refreshThreads();
+          if (state.activeThreadId) await store.openThread(state.activeThreadId);
+        }
+        setState({ loaded: true, loading: false });
+        if (state.status?.running) void loadCatalog(state.status.instanceId);
+      } catch (error) {
+        setState({ loading: false, loaded: true });
+        fail(error);
+      } finally {
+        ensureLoadedRequest = null;
       }
-      setState({ loaded: true, loading: false });
-      if (state.status?.running) void loadCatalog(state.status.instanceId);
-    } catch (error) {
-      setState({ loading: false, loaded: true });
-      fail(error);
-    }
+    })();
+    return ensureLoadedRequest;
   },
   async refreshStatus() {
     try {
@@ -395,47 +421,59 @@ export const store = {
     await store.refreshProjects();
     if (state.activeThreadId) await store.openThread(state.activeThreadId);
   },
-  async refreshProjects() {
-    try {
-      await loadProjectsAndProviders();
-      if (state.activeProjectId) await store.refreshThreads();
-    } catch (error) {
-      fail(error);
-    }
-  },
-  async refreshThreads() {
-    try {
-      const threads = await agentsApi.listThreads();
-      const activeThreadId = state.activeThreadId;
-      const latest = latestThreadIn(threads, state.activeProjectId);
-      const activeMissing =
-        activeThreadId !== null &&
-        !threads.some((thread) => thread.id === activeThreadId);
-      setState({
-        threads: threads.map((thread) => {
-          const previous = state.threads.find((entry) => entry.id === thread.id);
-          if (!previous) return thread;
-          const merged = new Map(
-            previous.subagents.map((subagent) => [subagent.id, subagent]),
-          );
-          for (const subagent of thread.subagents) {
-            merged.set(subagent.id, subagent);
-          }
-          return { ...thread, subagents: [...merged.values()] };
-        }),
-        activeThreadId:
-          activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null),
-      });
-      if (activeMissing) leaveMissingThread(activeThreadId, latest?.id ?? null);
-      const activeProject = state.projects.find(
-        (project) => project.id === state.activeProjectId,
-      );
-      if (!state.activeThreadId && activeProject?.trusted) {
-        await store.createThreadFor(activeProject.id);
+  refreshProjects() {
+    if (refreshProjectsRequest) return refreshProjectsRequest;
+    refreshProjectsRequest = (async () => {
+      try {
+        await loadProjectsAndProviders();
+        if (state.activeProjectId) await store.refreshThreads();
+      } catch (error) {
+        fail(error);
+      } finally {
+        refreshProjectsRequest = null;
       }
-    } catch (error) {
-      fail(error);
-    }
+    })();
+    return refreshProjectsRequest;
+  },
+  refreshThreads() {
+    if (refreshThreadsRequest) return refreshThreadsRequest;
+    refreshThreadsRequest = (async () => {
+      try {
+        const threads = await agentsApi.listThreads();
+        const activeThreadId = state.activeThreadId;
+        const latest = latestThreadIn(threads, state.activeProjectId);
+        const activeMissing =
+          activeThreadId !== null &&
+          !threads.some((thread) => thread.id === activeThreadId);
+        setState({
+          threads: threads.map((thread) => {
+            const previous = state.threads.find((entry) => entry.id === thread.id);
+            if (!previous) return thread;
+            const merged = new Map(
+              previous.subagents.map((subagent) => [subagent.id, subagent]),
+            );
+            for (const subagent of thread.subagents) {
+              merged.set(subagent.id, subagent);
+            }
+            return { ...thread, subagents: [...merged.values()] };
+          }),
+          activeThreadId:
+            activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null),
+        });
+        if (activeMissing) leaveMissingThread(activeThreadId, latest?.id ?? null);
+        const activeProject = state.projects.find(
+          (project) => project.id === state.activeProjectId,
+        );
+        if (!state.activeThreadId && activeProject?.trusted) {
+          await store.createThreadFor(activeProject.id);
+        }
+      } catch (error) {
+        fail(error);
+      } finally {
+        refreshThreadsRequest = null;
+      }
+    })();
+    return refreshThreadsRequest;
   },
   async selectProject(projectId: string) {
     if (state.activeProjectId === projectId) return;
@@ -539,7 +577,17 @@ export const store = {
       subagentDetail: null,
     });
     try {
-      const detail = await agentsApi.openThread(threadId);
+      let request = threadOpenRequests.get(threadId);
+      if (!request) {
+        request = agentsApi.openThread(threadId);
+        threadOpenRequests.set(threadId, request);
+        void request.finally(() => {
+          if (threadOpenRequests.get(threadId) === request) {
+            threadOpenRequests.delete(threadId);
+          }
+        }).catch(() => undefined);
+      }
+      const detail = await request;
       // A newer open, delete, or switch won the race; drop this response.
       if (state.activeThreadId !== threadId) return;
       setState({
