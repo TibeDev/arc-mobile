@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -222,29 +222,6 @@ export default function AgentConversation({
   useEffect(() => {
     if (!busy) setHandoffActive(false);
   }, [busy]);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!busy) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [busy, thread.id]);
-  const elapsed = activeRun
-    ? Math.max(
-        0,
-        Math.floor((now - Date.parse(activeRun.startedAt)) / 1000),
-      )
-    : 0;
-  const lastItem = detail.items.at(-1);
-  const activity = handoffActive
-    ? "Handing over context"
-    : lastItem?.kind === "tool" && lastItem.status === "running"
-      ? "Running tool"
-      : elapsed < 6
-        ? "Thinking"
-        : elapsed < 18
-          ? "Planning"
-          : "Building";
   const lastCompletedRun = [...detail.runs]
     .reverse()
     .find((run) => run.status === "completed" && run.endedAt);
@@ -262,22 +239,26 @@ export default function AgentConversation({
     subagentDetail && subagentDetail.subagent.threadId === thread.id
       ? subagentDetail
       : null;
-  const pending = [
-    ...detail.approvals
-      .filter((approval) => !approval.decision)
-      .map((approval) => ({
-        kind: "approval" as const,
-        createdAt: approval.createdAt,
-        approval,
-      })),
-    ...detail.questions
-      .filter((question) => question.status === "pending")
-      .map((question) => ({
-        kind: "question" as const,
-        createdAt: question.createdAt,
-        question,
-      })),
-  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const pending = useMemo(
+    () =>
+      [
+        ...detail.approvals
+          .filter((approval) => !approval.decision)
+          .map((approval) => ({
+            kind: "approval" as const,
+            createdAt: approval.createdAt,
+            approval,
+          })),
+        ...detail.questions
+          .filter((question) => question.status === "pending")
+          .map((question) => ({
+            kind: "question" as const,
+            createdAt: question.createdAt,
+            question,
+          })),
+      ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [detail.approvals, detail.questions],
+  );
 
   const selectedModel: AgentModelRef | undefined = (() => {
     const model = models.find(
@@ -482,7 +463,15 @@ export default function AgentConversation({
             questions={detail.questions}
             activity={
               busy
-                ? { status: thread.uiStatus, elapsed, label: activity }
+                ? {
+                    status: thread.uiStatus,
+                    startedAt: activeRun?.startedAt ?? thread.updatedAt,
+                    handoffActive,
+                    runningTool:
+                      !handoffActive &&
+                      detail.items.at(-1)?.kind === "tool" &&
+                      detail.items.at(-1)?.status === "running",
+                  }
                 : undefined
             }
             workedFor={busy ? "" : workedFor}

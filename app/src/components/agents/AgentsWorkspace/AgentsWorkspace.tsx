@@ -8,8 +8,16 @@ import { MessagesSquare, Plus, X } from "lucide-react";
 import { agentsApi } from "../../../lib/agents/api";
 import { store } from "../../../lib/agents/store";
 import { ensureProjectTrusted } from "../../../lib/agents/trust";
-import type { IssueChatSeed, OpenInEditor } from "../../../lib/agents/types";
-import { useAgentsStore } from "../../../lib/agents/useAgentsStore";
+import type {
+  AgentProject,
+  IssueChatSeed,
+  OpenInEditor,
+} from "../../../lib/agents/types";
+import type { AgentsState } from "../../../lib/agents/store";
+import {
+  shallowEqual,
+  useAgentsSelector,
+} from "../../../lib/agents/useAgentsStore";
 import { showArcPrompt } from "../../../lib/dialog";
 import { errorMessage } from "../../../lib/errors";
 import { Button, IconButton } from "../../../ui";
@@ -21,6 +29,124 @@ import "./AgentsWorkspace.css";
 
 const MIN_SIDEBAR_WIDTH = 200;
 const MAX_SIDEBAR_WIDTH = 520;
+
+const selectAgentsWorkspace = (state: AgentsState) => ({
+  activeProjectId: state.activeProjectId,
+  activeSubagentId: state.activeSubagentId,
+  activeThreadId: state.activeThreadId,
+  chatSeed: state.chatSeed,
+  detailThreadId: state.detail?.thread.id ?? null,
+  error: state.error,
+  projects: state.projects,
+  providers: state.providers,
+  threads: state.threads,
+});
+
+function AgentPane({
+  threadId,
+  activeProject,
+  projects,
+  enabledProviderIds,
+  freshDraft,
+  onDraftChange,
+  onSwitchProject,
+  sidebarOpen,
+  onToggleSidebar,
+  openInEditor,
+  onOpenInEditorChange,
+  openInEditorPath,
+  allowWorktreeOpen,
+  allowOpenInEditor,
+  editorWorkspace,
+  dirtyPaths,
+  confirmDirtyFiles,
+  onSaveAllDirty,
+}: {
+  threadId: string;
+  activeProject: AgentProject;
+  projects: AgentProject[];
+  enabledProviderIds: string[];
+  freshDraft: string;
+  onDraftChange: (text: string) => void;
+  onSwitchProject: (projectId: string) => void;
+  sidebarOpen: boolean;
+  onToggleSidebar?: () => void;
+  openInEditor: OpenInEditor;
+  onOpenInEditorChange: (editor: OpenInEditor) => void;
+  openInEditorPath: (path: string, editor: OpenInEditor) => void;
+  allowWorktreeOpen: boolean;
+  allowOpenInEditor: boolean;
+  editorWorkspace: string;
+  dirtyPaths: string[];
+  confirmDirtyFiles: boolean;
+  onSaveAllDirty: () => Promise<boolean>;
+}) {
+  const state = useAgentsSelector((snapshot) => ({
+    detail: snapshot.detail,
+    subagentDetail: snapshot.subagentDetail,
+    modelsByProvider: snapshot.modelsByProvider,
+    providers: snapshot.providers,
+    commands: snapshot.commands,
+    skills: snapshot.skills,
+    composerSeed: snapshot.composerSeed,
+    status: snapshot.status,
+  }), shallowEqual);
+  const detail = state.detail?.thread.id === threadId ? state.detail : null;
+  if (!detail) return null;
+  const enabledProviders = state.providers.filter((provider) =>
+    enabledProviderIds.includes(provider.id),
+  );
+  const baseProviders = enabledProviders.length
+    ? enabledProviders
+    : state.providers;
+  const conversationProviderId = detail.thread.providerInstanceId;
+  const conversationProviders =
+    conversationProviderId &&
+    !baseProviders.some((provider) => provider.id === conversationProviderId)
+      ? [
+          ...baseProviders,
+          ...state.providers.filter(
+            (provider) => provider.id === conversationProviderId,
+          ),
+        ]
+      : baseProviders;
+  return (
+    <AgentConversation
+      key={threadId}
+      detail={detail}
+      subagentDetail={state.subagentDetail}
+      onCloseSubagent={() => store.closeSubagent()}
+      project={activeProject}
+      projectName={activeProject.name}
+      projectPath={activeProject.path}
+      projects={projects}
+      onSwitchProject={onSwitchProject}
+      initialDraft={freshDraft}
+      onDraftChange={onDraftChange}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={onToggleSidebar}
+      openInEditor={openInEditor}
+      onOpenInEditorChange={onOpenInEditorChange}
+      onOpenInEditor={(editor, path) => openInEditorPath(path, editor)}
+      allowWorktreeOpen={allowWorktreeOpen}
+      editors={
+        allowOpenInEditor
+          ? ["arc", "vscode", "cursor", "zed"]
+          : ["vscode", "cursor", "zed"]
+      }
+      providers={conversationProviders}
+      status={state.status}
+      modelsByProvider={state.modelsByProvider}
+      commands={state.commands}
+      skills={state.skills}
+      editorWorkspace={editorWorkspace}
+      dirtyPaths={dirtyPaths}
+      confirmDirtyFiles={confirmDirtyFiles}
+      onSaveAllDirty={onSaveAllDirty}
+      seed={state.composerSeed}
+    />
+  );
+}
 
 export default function AgentsWorkspace({
   editorWorkspace,
@@ -61,7 +187,7 @@ export default function AgentsWorkspace({
   onOpenInEditorChange?: (editor: OpenInEditor) => void;
   showSidebarToggle?: boolean;
 }) {
-  const state = useAgentsStore();
+  const state = useAgentsSelector(selectAgentsWorkspace, shallowEqual);
   const pageRef = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [narrowSidebarOpen, setNarrowSidebarOpen] = useState(false);
@@ -166,20 +292,6 @@ export default function AgentsWorkspace({
   const activeThread = state.threads.find(
     (thread) => thread.id === state.activeThreadId,
   );
-  const conversationProviderId = state.detail?.thread.providerInstanceId;
-  const baseProviders = enabledProviders.length
-    ? enabledProviders
-    : state.providers;
-  const conversationProviders =
-    conversationProviderId &&
-    !baseProviders.some((provider) => provider.id === conversationProviderId)
-      ? [
-          ...baseProviders,
-          ...state.providers.filter(
-            (provider) => provider.id === conversationProviderId,
-          ),
-        ]
-      : baseProviders;
 
   const openAddProjectDialog = () => {
     setCloneDialogOpen(false);
@@ -237,7 +349,7 @@ export default function AgentsWorkspace({
         !(
           state.activeProjectId === projectId &&
           state.activeThreadId === draft.id &&
-          state.detail?.thread.id === draft.id
+          state.detailThreadId === draft.id
         )
       ) {
         await store.openThreadForProject(projectId, draft.id);
@@ -357,18 +469,13 @@ export default function AgentsWorkspace({
             onKeyDown={resizeWithKeyboard}
           />
         )}
-        {state.detail && activeThread && activeProject ? (
-          <AgentConversation
-            key={state.detail.thread.id}
-            detail={state.detail}
-            subagentDetail={state.subagentDetail}
-            onCloseSubagent={() => store.closeSubagent()}
-            project={activeProject}
-            projectName={activeProject.name}
-            projectPath={activeProject.path}
+        {state.detailThreadId && activeThread && activeProject ? (
+          <AgentPane
+            threadId={state.detailThreadId}
+            activeProject={activeProject}
             projects={state.projects}
-            onSwitchProject={(projectId) => void openFreshChat(projectId)}
-            initialDraft={freshDrafts[activeProject.id] ?? ""}
+            enabledProviderIds={enabledProviderIds}
+            freshDraft={freshDrafts[activeProject.id] ?? ""}
             onDraftChange={(text) =>
               setFreshDrafts((current) => {
                 if (text) return { ...current, [activeProject.id]: text };
@@ -376,6 +483,7 @@ export default function AgentsWorkspace({
                 return rest;
               })
             }
+            onSwitchProject={(projectId) => void openFreshChat(projectId)}
             sidebarOpen={sidebarOpen}
             onToggleSidebar={
               showSidebarToggle
@@ -390,23 +498,15 @@ export default function AgentsWorkspace({
             }
             openInEditor={openInEditor}
             onOpenInEditorChange={onOpenInEditorChange}
-            onOpenInEditor={(editor, path) => void openInEditorPath(path, editor)}
+            openInEditorPath={(path, editor) => {
+              void openInEditorPath(path, editor);
+            }}
             allowWorktreeOpen={allowWorktreeOpen}
-            editors={
-              allowOpenInEditor
-                ? ["arc", "vscode", "cursor", "zed"]
-                : ["vscode", "cursor", "zed"]
-            }
-            providers={conversationProviders}
-            status={state.status}
-            modelsByProvider={state.modelsByProvider}
-            commands={state.commands}
-            skills={state.skills}
+            allowOpenInEditor={allowOpenInEditor}
             editorWorkspace={editorWorkspace}
             dirtyPaths={editorDirtyPaths}
             confirmDirtyFiles={confirmDirtyFiles}
             onSaveAllDirty={onSaveAllDirty}
-            seed={state.composerSeed}
           />
         ) : !enabledProviders.length ? (
           <section className="agents-empty-conversation">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Copy, Info, Wrench } from "lucide-react";
 import { Button } from "../../../../ui";
 import type {
@@ -86,6 +86,48 @@ function activityLabel(items: AgentItem[]): string {
   if (reasoning && toolText) return `Reasoning + ${toolText}`;
   if (reasoning) return "Reasoning";
   return toolText || "Activity";
+}
+
+function elapsedSecondsSince(startedAt: string): number {
+  return Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000));
+}
+
+function ActivityStatus({
+  status,
+  startedAt,
+  handoffActive,
+  runningTool,
+}: {
+  status: AgentUiStatus;
+  startedAt: string;
+  handoffActive: boolean;
+  runningTool: boolean;
+}) {
+  const [elapsed, setElapsed] = useState(() => elapsedSecondsSince(startedAt));
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setElapsed(elapsedSecondsSince(startedAt)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+  const label = handoffActive
+    ? "Handing over context"
+    : runningTool
+      ? "Running tool"
+      : elapsed < 6
+        ? "Thinking"
+        : elapsed < 18
+          ? "Planning"
+          : "Building";
+  return (
+    <div className="agents-activity" role="status">
+      <AgentStatusDot status={status} />
+      <span>
+        Working for {formatElapsed(elapsed)} · {label}
+      </span>
+    </div>
+  );
 }
 
 function ActivityGroup({ items }: { items: AgentItem[] }) {
@@ -176,7 +218,7 @@ function ItemView({ item }: { item: AgentItem }) {
   );
 }
 
-export default function AgentTranscript({
+function AgentTranscript({
   items,
   questions = [],
   activity,
@@ -184,7 +226,12 @@ export default function AgentTranscript({
 }: {
   items: AgentItem[];
   questions?: AgentQuestion[];
-  activity?: { status: AgentUiStatus; elapsed: number; label: string };
+  activity?: {
+    status: AgentUiStatus;
+    startedAt: string;
+    handoffActive: boolean;
+    runningTool: boolean;
+  };
   workedFor?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -202,72 +249,77 @@ export default function AgentTranscript({
   useEffect(() => {
     const node = scroller.current;
     if (node && stickToBottom.current) node.scrollTop = node.scrollHeight;
-  }, [items, activity, workedFor, questions]);
-  const combined = [
-    ...items.map((item) => ({
-      key: `item:${item.id}`,
-      createdAt: item.createdAt,
-      item,
-    })),
-    ...questions
-      .filter((question) => question.status !== "pending")
-      .map((question) => ({
-        key: `question:${question.id}`,
-        createdAt: question.createdAt,
-        question,
+  }, [items, activity?.status, workedFor, questions]);
+  const entries = useMemo(() => {
+    const combined = [
+      ...items.map((item) => ({
+        key: `item:${item.id}`,
+        createdAt: item.createdAt,
+        item,
       })),
-  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const hidden = Math.max(0, combined.length - 500);
-  const visible = hidden ? combined.slice(hidden) : combined;
+      ...questions
+        .filter((question) => question.status !== "pending")
+        .map((question) => ({
+          key: `question:${question.id}`,
+          createdAt: question.createdAt,
+          question,
+        })),
+    ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return combined.slice(Math.max(0, combined.length - 500));
+  }, [items, questions]);
+  const hidden = Math.max(0, items.length + questions.filter((question) => question.status !== "pending").length - 500);
   type TranscriptEntry =
     | { kind: "item"; key: string; item: AgentItem }
     | { kind: "question"; key: string; question: AgentQuestion }
     | { kind: "activity"; key: string; items: AgentItem[] };
-  const entries: TranscriptEntry[] = [];
-  let group: AgentItem[] = [];
-  let groupKey = "";
-  const flushGroup = () => {
-    if (!group.length) return;
-    entries.push({ kind: "activity", key: groupKey, items: group });
-    group = [];
-  };
-  for (const entry of visible) {
-    if ("question" in entry) {
-      flushGroup();
-      entries.push({
-        kind: "question",
-        key: entry.key,
-        question: entry.question,
-      });
-      continue;
-    }
-    const { item } = entry;
-    if (item.kind === "tool") {
-      if (!group.length) groupKey = `activity:${entry.key}`;
-      group.push(item);
-      continue;
-    }
-    if (item.kind === "assistant") {
-      if (item.reasoning) {
+  const renderedEntries = useMemo(() => {
+    const output: TranscriptEntry[] = [];
+    let group: AgentItem[] = [];
+    let groupKey = "";
+    const flushGroup = () => {
+      if (!group.length) return;
+      output.push({ kind: "activity", key: groupKey, items: group });
+      group = [];
+    };
+    for (const entry of entries) {
+      if ("question" in entry) {
+        flushGroup();
+        output.push({
+          kind: "question",
+          key: entry.key,
+          question: entry.question,
+        });
+        continue;
+      }
+      const { item } = entry;
+      if (item.kind === "tool") {
         if (!group.length) groupKey = `activity:${entry.key}`;
         group.push(item);
+        continue;
       }
-      const body =
-        item.text && item.text !== item.reasoning ? item.text : undefined;
-      if (body) {
-        flushGroup();
-        entries.push({
-          kind: "item",
-          key: entry.key,
-          item: { ...item, text: body, reasoning: undefined },
-        });
+      if (item.kind === "assistant") {
+        if (item.reasoning) {
+          if (!group.length) groupKey = `activity:${entry.key}`;
+          group.push(item);
+        }
+        const body =
+          item.text && item.text !== item.reasoning ? item.text : undefined;
+        if (body) {
+          flushGroup();
+          output.push({
+            kind: "item",
+            key: entry.key,
+            item: { ...item, text: body, reasoning: undefined },
+          });
+        }
+        continue;
       }
-      continue;
+      flushGroup();
+      output.push({ kind: "item", key: entry.key, item });
     }
     flushGroup();
-    entries.push({ kind: "item", key: entry.key, item });
-  }
-  flushGroup();
+    return output;
+  }, [entries]);
   return (
     <div
       className="agents-transcript"
@@ -280,7 +332,7 @@ export default function AgentTranscript({
           {hidden} earlier items are kept on disk.
         </p>
       ) : null}
-      {entries.map((entry) => {
+      {renderedEntries.map((entry) => {
         if (entry.kind === "activity") {
           return <ActivityGroup key={entry.key} items={entry.items} />;
         }
@@ -297,15 +349,17 @@ export default function AgentTranscript({
         return <ItemView key={entry.key} item={entry.item} />;
       })}
       {activity ? (
-        <div className="agents-activity" role="status">
-          <AgentStatusDot status={activity.status} />
-          <span>
-            Working for {formatElapsed(activity.elapsed)} · {activity.label}
-          </span>
-        </div>
+        <ActivityStatus
+          status={activity.status}
+          startedAt={activity.startedAt}
+          handoffActive={activity.handoffActive}
+          runningTool={activity.runningTool}
+        />
       ) : workedFor ? (
         <p className="agents-worked">{workedFor}</p>
       ) : null}
     </div>
   );
 }
+
+export default memo(AgentTranscript);
