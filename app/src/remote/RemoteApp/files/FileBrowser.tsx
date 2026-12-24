@@ -12,11 +12,11 @@ import {
   Folder,
   RefreshCw,
 } from "lucide-react";
-import { listen } from "../../lib/transport";
-import { basename, extensionOf, parentPath } from "../../lib/paths";
-import { errorMessage } from "../../lib/errors";
-import { registerBackHandler } from "../../lib/back";
-import { apiUrl, authHeaders } from "../../connection";
+import { listen } from "../../../lib/transport";
+import { basename, extensionOf, parentPath } from "../../../lib/paths";
+import { errorMessage } from "../../../lib/errors";
+import { registerBackHandler } from "../../../lib/back";
+import { apiUrl, authHeaders } from "../../../connection";
 
 type Entry = {
   name: string;

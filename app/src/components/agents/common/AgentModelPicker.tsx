@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Check, Search } from "lucide-react";
-import { store } from "../../lib/agents/store";
-import type { AgentModel, AgentProviderInstance } from "../../lib/agents/types";
-import { useAgentsStore } from "../../lib/agents/useAgentsStore";
-import { Button, IconButton, Input } from "../../ui";
-import ProviderIcon from "./ProviderIcon";
+import { store } from "../../../lib/agents/store";
+import type { AgentModel, AgentProviderInstance } from "../../../lib/agents/types";
+import { useAgentsStore } from "../../../lib/agents/useAgentsStore";
+import { Button, IconButton, Input } from "../../../ui";
+import ProviderIcon from "../../common/ProviderIcon";
 import usePopoverMaxHeight from "./usePopoverMaxHeight";
 
 type PickerSelection = {

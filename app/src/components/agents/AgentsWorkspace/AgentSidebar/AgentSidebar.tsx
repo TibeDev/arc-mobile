@@ -14,16 +14,16 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { showArcDialog } from "../../lib/dialog";
+import { showArcDialog } from "../../../../lib/dialog";
 import type {
   AgentProject,
   AgentProviderInstance,
   AgentThreadSummary,
   OpenInEditor,
-} from "../../lib/agents/types";
-import { Button, IconButton, Input } from "../../ui";
-import AgentStatusDot from "./AgentStatusDot";
-import ProviderIcon from "./ProviderIcon";
+} from "../../../../lib/agents/types";
+import { Button, IconButton, Input } from "../../../../ui";
+import AgentStatusDot from "../../common/AgentStatusDot";
+import ProviderIcon from "../../../common/ProviderIcon";
 
 const focusOnMount = (node: HTMLInputElement | null) => node?.focus();
 

@@ -7,7 +7,7 @@ import {
   CapacitorBarcodeScannerTypeHint,
 } from "@capacitor/barcode-scanner";
 import { Network } from "@capacitor/network";
-import RemoteApp from "./remote/RemoteApp";
+import RemoteApp from "./remote/RemoteApp/RemoteApp";
 import { showArcDialog } from "./lib/dialog";
 import { store } from "./lib/agents/store";
 import {

@@ -1,5 +1,5 @@
 import { FolderPlus, Github } from "lucide-react";
-import { Button, Dialog } from "../../ui";
+import { Button, Dialog } from "../../../ui";
 
 export default function AddProjectDialog({
   onLocal,

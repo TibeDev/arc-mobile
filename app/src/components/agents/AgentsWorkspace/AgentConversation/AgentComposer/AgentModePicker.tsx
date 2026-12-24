@@ -5,9 +5,9 @@ import {
   Shield,
   Sparkles,
 } from "lucide-react";
-import type { AgentPermissionMode } from "../../lib/agents/types";
-import { Button } from "../../ui";
-import usePopoverMaxHeight from "./usePopoverMaxHeight";
+import type { AgentPermissionMode } from "../../../../../lib/agents/types";
+import { Button } from "../../../../../ui";
+import usePopoverMaxHeight from "../../../common/usePopoverMaxHeight";
 
 const MODES: Array<{
   value: AgentPermissionMode;

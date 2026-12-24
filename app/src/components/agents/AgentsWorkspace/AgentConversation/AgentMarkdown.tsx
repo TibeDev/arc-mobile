@@ -5,7 +5,7 @@ import {
   isAllowedExternalHref,
   isBlockedHref,
   isHttpHref,
-} from "../../lib/agents/sanitize";
+} from "../../../../lib/agents/sanitize";
 
 export default function AgentMarkdown({ text }: { text: string }) {
   return (

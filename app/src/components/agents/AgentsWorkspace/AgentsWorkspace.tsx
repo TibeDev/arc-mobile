@@ -5,17 +5,17 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { MessagesSquare, Plus, X } from "lucide-react";
-import { agentsApi } from "../../lib/agents/api";
-import { store } from "../../lib/agents/store";
-import { ensureProjectTrusted } from "../../lib/agents/trust";
-import type { IssueChatSeed, OpenInEditor } from "../../lib/agents/types";
-import { useAgentsStore } from "../../lib/agents/useAgentsStore";
-import { showArcPrompt } from "../../lib/dialog";
-import { errorMessage } from "../../lib/errors";
-import { Button, IconButton } from "../../ui";
+import { agentsApi } from "../../../lib/agents/api";
+import { store } from "../../../lib/agents/store";
+import { ensureProjectTrusted } from "../../../lib/agents/trust";
+import type { IssueChatSeed, OpenInEditor } from "../../../lib/agents/types";
+import { useAgentsStore } from "../../../lib/agents/useAgentsStore";
+import { showArcPrompt } from "../../../lib/dialog";
+import { errorMessage } from "../../../lib/errors";
+import { Button, IconButton } from "../../../ui";
 import AddProjectDialog from "./AddProjectDialog";
-import AgentConversation from "./AgentConversation";
-import AgentSidebar from "./AgentSidebar";
+import AgentConversation from "./AgentConversation/AgentConversation";
+import AgentSidebar from "./AgentSidebar/AgentSidebar";
 import GithubCloneDialog from "./GithubCloneDialog";
 import "./AgentsWorkspace.css";
 

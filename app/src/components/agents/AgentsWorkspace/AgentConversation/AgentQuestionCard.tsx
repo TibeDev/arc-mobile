@@ -3,8 +3,8 @@ import { HelpCircle } from "lucide-react";
 import type {
   AgentQuestion,
   AgentQuestionPrompt,
-} from "../../lib/agents/types";
-import { Button, Input } from "../../ui";
+} from "../../../../lib/agents/types";
+import { Button, Input } from "../../../../ui";
 
 type AnswerValue = string | number | boolean | string[];
 

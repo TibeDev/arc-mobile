@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
-import { registerBackHandler } from "../lib/back";
-import IconButton from "./IconButton";
+import { registerBackHandler } from "../../lib/back";
+import IconButton from "../IconButton/IconButton";
 import "./Dialog.css";
 
 export type DialogProps = {

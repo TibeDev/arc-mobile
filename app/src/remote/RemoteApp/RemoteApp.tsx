@@ -1,28 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleDot, FolderTree, MessagesSquare, PanelLeft, Pencil, Settings } from "lucide-react";
-import AgentsWorkspace from "../components/agents/AgentsWorkspace";
-import { createMobileSpeechAdapter, SpeechToTextProvider } from "../components/agents/speech";
-import IssuesPanel from "../components/IssuesPanel";
-import type { IssuesHost } from "../components/IssuesPanel";
-import { showArcDialog } from "../lib/dialog";
-import { errorMessage } from "../lib/errors";
-import { basename } from "../lib/paths";
-import { registerBackHandler } from "../lib/back";
-import { agentsApi } from "../lib/agents/api";
-import { store } from "../lib/agents/store";
-import { useAgentsStore } from "../lib/agents/useAgentsStore";
-import type { IssueChatSeed, OpenInEditor } from "../lib/agents/types";
-import { closeTransport, listen, setTransport } from "../lib/transport";
-import { createWebSocketTransport } from "./transport";
-import type { Bootstrap } from "./session";
-import { activeBase, apiUrl, authHeaders } from "../connection";
+import AgentsWorkspace from "../../components/agents/AgentsWorkspace/AgentsWorkspace";
+import { createMobileSpeechAdapter, SpeechToTextProvider } from "../../components/agents/speech";
+import IssuesPanel from "../../components/IssuesPanel";
+import type { IssuesHost } from "../../components/IssuesPanel";
+import { showArcDialog } from "../../lib/dialog";
+import { errorMessage } from "../../lib/errors";
+import { basename } from "../../lib/paths";
+import { registerBackHandler } from "../../lib/back";
+import { agentsApi } from "../../lib/agents/api";
+import { store } from "../../lib/agents/store";
+import { useAgentsStore } from "../../lib/agents/useAgentsStore";
+import type { IssueChatSeed, OpenInEditor } from "../../lib/agents/types";
+import { closeTransport, listen, setTransport } from "../../lib/transport";
+import { createWebSocketTransport } from "../transport";
+import type { Bootstrap } from "../session";
+import { activeBase, apiUrl, authHeaders } from "../../connection";
 import {
   agentNotificationsEnabled,
   agentNotificationsSupported,
   disableAgentNotifications,
   enableAgentNotifications,
   watchAgentNotifications,
-} from "../lib/agentNotifications";
+} from "../../lib/agentNotifications";
 import FileBrowser from "./files/FileBrowser";
 
 const focusOnMount = (node: HTMLInputElement | null) => node?.focus();
