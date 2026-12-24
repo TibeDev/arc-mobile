@@ -37,6 +37,7 @@ const selectAgentsWorkspace = (state: AgentsState) => ({
   chatSeed: state.chatSeed,
   detailThreadId: state.detail?.thread.id ?? null,
   error: state.error,
+  folders: state.folders,
   projects: state.projects,
   providers: state.providers,
   threads: state.threads,
@@ -52,6 +53,8 @@ function AgentPane({
   onSwitchProject,
   sidebarOpen,
   onToggleSidebar,
+  projectSwitcherOpen,
+  onProjectSwitcherOpenChange,
   openInEditor,
   onOpenInEditorChange,
   openInEditorPath,
@@ -71,6 +74,8 @@ function AgentPane({
   onSwitchProject: (projectId: string) => void;
   sidebarOpen: boolean;
   onToggleSidebar?: () => void;
+  projectSwitcherOpen: boolean;
+  onProjectSwitcherOpenChange: (open: boolean) => void;
   openInEditor: OpenInEditor;
   onOpenInEditorChange: (editor: OpenInEditor) => void;
   openInEditorPath: (path: string, editor: OpenInEditor) => void;
@@ -125,6 +130,8 @@ function AgentPane({
       onDraftChange={onDraftChange}
       sidebarOpen={sidebarOpen}
       onToggleSidebar={onToggleSidebar}
+      projectSwitcherOpen={projectSwitcherOpen}
+      onProjectSwitcherOpenChange={onProjectSwitcherOpenChange}
       openInEditor={openInEditor}
       onOpenInEditorChange={onOpenInEditorChange}
       onOpenInEditor={(editor, path) => openInEditorPath(path, editor)}
@@ -189,11 +196,13 @@ export default function AgentsWorkspace({
 }) {
   const state = useAgentsSelector(selectAgentsWorkspace, shallowEqual);
   const pageRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [narrowSidebarOpen, setNarrowSidebarOpen] = useState(false);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [addProjectDialogOpen, setAddProjectDialogOpen] = useState(false);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+  const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false);
   const [freshDrafts, setFreshDrafts] = useState<Record<string, string>>({});
   const drag = useRef({
     startX: 0,
@@ -208,6 +217,7 @@ export default function AgentsWorkspace({
       ? narrowSidebarOpen
       : !sidebarHidden
     : !sidebarHidden;
+  const sidebarPresent = sidebarOpen && !collapsedDuringDrag;
   const closeNarrowSidebar = () => {
     if (!narrow) return;
     if (showSidebarToggle) setNarrowSidebarOpen(false);
@@ -281,6 +291,42 @@ export default function AgentsWorkspace({
       void store.stopProvider();
     };
   }, [stopProviderOnUnmount]);
+  useEffect(() => {
+    if (!narrow || !sidebarOpen) return;
+    const body = bodyRef.current;
+    if (!body) return;
+    const others = Array.from(body.children).filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement && !child.classList.contains("agents-sidebar"),
+    );
+    for (const child of others) {
+      child.inert = true;
+      child.setAttribute("aria-hidden", "true");
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeNarrowSidebar();
+    };
+    document.addEventListener("keydown", onKey, true);
+    window.requestAnimationFrame(() => {
+      const sidebar = body.querySelector<HTMLElement>(".agents-sidebar");
+      const target =
+        sidebar?.querySelector<HTMLElement>(
+          ".agents-sidebar-top button, .agents-sidebar-search input, .agents-project-button",
+        ) ?? sidebar?.querySelector<HTMLElement>("button, input");
+      target?.focus();
+    });
+    return () => {
+      for (const child of others) {
+        child.inert = false;
+        child.removeAttribute("aria-hidden");
+      }
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [narrow, sidebarOpen]);
+
   const enabledProviders = state.providers.filter((provider) =>
     enabledProviderIds.includes(provider.id),
   );
@@ -413,12 +459,14 @@ export default function AgentsWorkspace({
       ) : null}
 
       <div
+        ref={bodyRef}
         className={`agents-workspace-body ${sidebarOpen ? "" : "agents-workspace-body-sidebar-hidden"}`}
         style={{ "--agents-sidebar-width": `${currentSidebarWidth}px` } as CSSProperties}
       >
-        {sidebarOpen && !collapsedDuringDrag ? (
+        {sidebarPresent ? (
           <AgentSidebar
             projects={state.projects}
+            folders={state.folders}
             threads={state.threads}
             providers={state.providers}
             activeProjectId={state.activeProjectId}
@@ -429,10 +477,6 @@ export default function AgentsWorkspace({
               closeNarrowSidebar();
             }}
             onAddProject={openAddProjectDialog}
-            onSelectProject={(projectId) => {
-              void store.selectProject(projectId);
-              closeNarrowSidebar();
-            }}
             onRemoveProject={(projectId) => void store.removeProject(projectId)}
             onOpenProjectInEditor={(path, editor) =>
               void openInEditorPath(path, editor)
@@ -445,13 +489,24 @@ export default function AgentsWorkspace({
               void store.openThread(threadId);
               closeNarrowSidebar();
             }}
-            onDeleteThread={(threadId) => void store.deleteThread(threadId)}
+            onDeleteThread={(threadId) => store.deleteThread(threadId)}
             onRenameThread={(threadId, title) =>
               void store.renameThread(threadId, title)
             }
             onArchiveThread={(threadId, archived) =>
               void store.archiveThread(threadId, archived)
             }
+            onCreateFolder={async (projectId) =>
+              (await store.createFolder(projectId))?.id ?? null
+            }
+            onRenameFolder={(folderId, name) =>
+              void store.renameFolder(folderId, name)
+            }
+            onDeleteFolder={(folderId) => void store.deleteFolder(folderId)}
+            onApplyOrder={(projectId, entries) =>
+              void store.applySidebarOrder(projectId, entries)
+            }
+            onClose={narrow ? closeNarrowSidebar : undefined}
             showHide={false}
           />
         ) : null}
@@ -485,6 +540,8 @@ export default function AgentsWorkspace({
             }
             onSwitchProject={(projectId) => void openFreshChat(projectId)}
             sidebarOpen={sidebarOpen}
+            projectSwitcherOpen={projectSwitcherOpen}
+            onProjectSwitcherOpenChange={setProjectSwitcherOpen}
             onToggleSidebar={
               showSidebarToggle
                 ? () => {

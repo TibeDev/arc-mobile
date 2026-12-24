@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { HelpCircle } from "lucide-react";
 import type {
   AgentQuestion,
   AgentQuestionPrompt,
@@ -91,13 +90,21 @@ export default function AgentQuestionCard({
     initialAnswers(question),
   );
   const [custom, setCustom] = useState<Record<string, string>>({});
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const fields = useRef<Record<string, HTMLElement | null>>({});
+  const cardRef = useRef<HTMLElement>(null);
   const pending = question.status === "pending";
   const errors = question.questions.map((prompt) => ({
     id: prompt.id,
     error: pending ? promptError(prompt, answers[prompt.id]) : "",
   }));
   const invalid = errors.some((entry) => entry.error);
+  const showErrors = attempted || touched.size > 0;
+  const visibleInvalid = showErrors && invalid;
+  const markTouched = (id: string) => {
+    setTouched((current) => current.has(id) ? current : new Set(current).add(id));
+  };
   const source = question.sourceSubagentId
     ? `Subagent: ${question.sourceTitle ?? "Subagent"}`
     : question.sourceTitle
@@ -106,12 +113,12 @@ export default function AgentQuestionCard({
 
   useEffect(() => {
     if (!pending) return;
-    const first = question.questions.find((prompt) => empty(answers[prompt.id]));
-    const node = first ? fields.current[first.id] : null;
-    node?.focus();
+    const target = cardRef.current?.querySelector<HTMLElement>(".agents-question-option, input, textarea");
+    target?.focus({ preventScroll: true });
   }, [pending, question.questions]);
 
   const setAnswer = (id: string, value: AnswerValue) => {
+    markTouched(id);
     setAnswers((current) => ({ ...current, [id]: value }));
   };
 
@@ -147,7 +154,10 @@ export default function AgentQuestionCard({
   };
 
   const submit = () => {
-    if (invalid) return;
+    if (invalid) {
+      setAttempted(true);
+      return;
+    }
     const payload: Record<string, AnswerValue> = {};
     for (const prompt of question.questions) {
       const value = answers[prompt.id];
@@ -159,20 +169,21 @@ export default function AgentQuestionCard({
   };
 
   return (
-    <article className="agents-card agents-question" aria-label="Question from agent">
-      <header>
-        <HelpCircle size={15} />
-        <strong>{question.questions[0]?.header ?? "Question"}</strong>
-      </header>
+    <article className="agents-card agents-question" aria-label="Question" ref={cardRef}>
       {source ? <p className="agents-question-source">{source}</p> : null}
       {pending ? (
         <>
           {question.questions.map((prompt) => {
             const kind = promptKind(prompt);
             const value = answers[prompt.id];
-            const error = errors.find((entry) => entry.id === prompt.id)?.error;
+            const error = showErrors ? errors.find((entry) => entry.id === prompt.id)?.error : "";
+            const errorId = `agents-question-error-${prompt.id}`;
             return (
-              <fieldset key={prompt.id} className="agents-question-field">
+              <fieldset
+                key={prompt.id}
+                className="agents-question-field"
+                aria-describedby={error ? errorId : undefined}
+              >
                 <legend>{prompt.header}</legend>
                 <p>{prompt.question}</p>
                 {kind === "boolean" ? (
@@ -219,10 +230,13 @@ export default function AgentQuestionCard({
                             fields.current[prompt.id] = node;
                           }}
                           aria-label={`Other answer for ${prompt.header}`}
+                          aria-describedby={error ? errorId : undefined}
+                          invalid={Boolean(error)}
                           value={custom[prompt.id] ?? ""}
                           placeholder="Other"
                           onChange={(event) => {
                             const text = event.target.value;
+                            markTouched(prompt.id);
                             setCustom((current) => ({
                               ...current,
                               [prompt.id]: text,
@@ -259,10 +273,12 @@ export default function AgentQuestionCard({
                     max={prompt.max}
                     value={value === undefined ? "" : String(value)}
                     aria-label={prompt.header}
+                    aria-describedby={error ? errorId : undefined}
                     invalid={Boolean(error)}
-                    onChange={(event) =>
-                      setAnswer(prompt.id, event.target.value)
-                    }
+                    onChange={(event) => {
+                      markTouched(prompt.id);
+                      setAnswer(prompt.id, event.target.value);
+                    }}
                   />
                 ) : prompt.secret ? (
                   <Input
@@ -272,10 +288,12 @@ export default function AgentQuestionCard({
                     type="password"
                     value={typeof value === "string" ? value : ""}
                     aria-label={prompt.header}
+                    aria-describedby={error ? errorId : undefined}
                     invalid={Boolean(error)}
-                    onChange={(event) =>
-                      setAnswer(prompt.id, event.target.value)
-                    }
+                    onChange={(event) => {
+                      markTouched(prompt.id);
+                      setAnswer(prompt.id, event.target.value);
+                    }}
                   />
                 ) : (
                   <textarea
@@ -285,15 +303,17 @@ export default function AgentQuestionCard({
                     className="agents-question-input"
                     value={typeof value === "string" ? value : ""}
                     aria-label={prompt.header}
+                    aria-describedby={error ? errorId : undefined}
                     aria-invalid={Boolean(error)}
                     rows={2}
-                    onChange={(event) =>
-                      setAnswer(prompt.id, event.target.value)
-                    }
+                    onChange={(event) => {
+                      markTouched(prompt.id);
+                      setAnswer(prompt.id, event.target.value);
+                    }}
                   />
                 )}
                 {error ? (
-                  <small className="agents-question-error" role="alert">
+                  <small className="agents-question-error" id={errorId} role="alert">
                     {error}
                   </small>
                 ) : null}
@@ -301,11 +321,11 @@ export default function AgentQuestionCard({
             );
           })}
           <div className="agents-card-actions">
-            <Button variant="primary" onClick={submit} disabled={invalid}>
+            <Button variant="primary" onClick={submit} disabled={visibleInvalid}>
               Answer
             </Button>
             <Button
-              variant="secondary"
+              variant="ghost"
               className="agents-danger"
               onClick={onReject}
             >

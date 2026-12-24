@@ -14,7 +14,9 @@ export default function AgentApprovalCard({
   const resolved = Boolean(approval.decision);
   const actionsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!resolved) actionsRef.current?.querySelector("button")?.focus();
+    if (!resolved) {
+      actionsRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    }
   }, [resolved]);
   const confirmAlways = async () => {
     const choice = await showArcDialog({
@@ -78,13 +80,14 @@ export default function AgentApprovalCard({
             Allow once
           </Button>
           <Button
-            variant="secondary"
+            variant="ghost"
             onClick={() => void confirmAlways()}
           >
             Allow always
           </Button>
           <Button
-            variant="secondary" className="agents-danger"
+            variant="ghost"
+            className="agents-danger"
             onClick={() => onRespond("reject")}
           >
             Deny

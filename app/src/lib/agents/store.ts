@@ -1,7 +1,9 @@
 import { agentsApi, subscribeAgents } from "./api";
 import { errorMessage } from "../errors";
+import { lastFolderFor } from "./folders";
 import type {
   AgentApproval,
+  AgentFolder,
   AgentItem,
   AgentModel,
   AgentModelRef,
@@ -11,6 +13,7 @@ import type {
   AgentProviderInstance,
   AgentQuestion,
   AgentRun,
+  AgentSidebarEntry,
   AgentSubagent,
   AgentSubagentDetail,
   AgentSubagentSummary,
@@ -29,6 +32,7 @@ export type AgentsState = {
   loading: boolean;
   error: string;
   projects: AgentProject[];
+  folders: AgentFolder[];
   providers: AgentProviderInstance[];
   threads: AgentThreadSummary[];
   activeProjectId: string | null;
@@ -51,6 +55,7 @@ const initialState: AgentsState = {
   loading: false,
   error: "",
   projects: [],
+  folders: [],
   providers: [],
   threads: [],
   activeProjectId: null,
@@ -124,11 +129,15 @@ function upsertThread(thread: AgentThread) {
     updatedAt: thread.updatedAt,
     archivedAt: thread.archivedAt,
     lastVisitedAt: thread.lastVisitedAt,
+    folderId: thread.folderId,
+    sortOrder: thread.sortOrder ?? 0,
     hasMessages:
       existing?.hasMessages ||
       (state.detail?.thread.id === thread.id &&
         state.detail.items.some((item) => item.kind === "user")),
     subagents: existing?.subagents ?? [],
+    pendingApprovals: existing?.pendingApprovals ?? [],
+    pendingQuestions: existing?.pendingQuestions ?? [],
   };
   const exists = state.threads.some((entry) => entry.id === thread.id);
   const threads = exists
@@ -213,22 +222,49 @@ function upsertSubagent(subagent: AgentSubagent) {
 }
 
 function upsertApproval(approval: AgentApproval) {
-  if (state.detail?.thread.id !== approval.threadId) return;
+  const threads = state.threads.map((thread) =>
+    thread.id === approval.threadId
+      ? {
+          ...thread,
+          pendingApprovals: approval.decision
+            ? thread.pendingApprovals.filter((entry) => entry.id !== approval.id)
+            : upsertById(thread.pendingApprovals, approval),
+        }
+      : thread,
+  );
   setState({
-    detail: {
-      ...state.detail,
-      approvals: upsertById(state.detail.approvals, approval),
-    },
+    threads,
+    detail:
+      state.detail?.thread.id === approval.threadId
+        ? {
+            ...state.detail,
+            approvals: upsertById(state.detail.approvals, approval),
+          }
+        : state.detail,
   });
 }
 
 function upsertQuestion(question: AgentQuestion) {
-  if (state.detail?.thread.id !== question.threadId) return;
+  const threads = state.threads.map((thread) =>
+    thread.id === question.threadId
+      ? {
+          ...thread,
+          pendingQuestions:
+            question.status === "pending"
+              ? upsertById(thread.pendingQuestions, question)
+              : thread.pendingQuestions.filter((entry) => entry.id !== question.id),
+        }
+      : thread,
+  );
   setState({
-    detail: {
-      ...state.detail,
-      questions: upsertById(state.detail.questions, question),
-    },
+    threads,
+    detail:
+      state.detail?.thread.id === question.threadId
+        ? {
+            ...state.detail,
+            questions: upsertById(state.detail.questions, question),
+          }
+        : state.detail,
   });
 }
 
@@ -294,6 +330,20 @@ async function startListeners() {
       onNotice: () => {
         void store.refreshProjects();
         void store.refreshThreads();
+      },
+      onModelsUpdated: ({ providerInstanceId, models }) => {
+        const modelsByProvider = {
+          ...state.modelsByProvider,
+          [providerInstanceId]: models,
+        };
+        setState({
+          modelsByProvider,
+          ...(state.status?.instanceId === providerInstanceId ? { models } : {}),
+        });
+      },
+      onSidebarChanged: ({ projectId }) => {
+        void store.refreshThreads();
+        void store.refreshFolders(projectId);
       },
     });
     // Intentionally keep the subscription for the lifetime of the module.
@@ -388,6 +438,7 @@ export const store = {
           loadProjectsAndProviders(),
           store.refreshStatus(),
         ]);
+        await store.refreshFolders();
         if (state.activeProjectId) {
           await store.refreshThreads();
           if (state.activeThreadId) await store.openThread(state.activeThreadId);
@@ -419,6 +470,7 @@ export const store = {
     }
     await store.refreshStatus();
     await store.refreshProjects();
+    await store.refreshFolders();
     if (state.activeThreadId) await store.openThread(state.activeThreadId);
   },
   refreshProjects() {
@@ -426,6 +478,7 @@ export const store = {
     refreshProjectsRequest = (async () => {
       try {
         await loadProjectsAndProviders();
+        await store.refreshFolders();
         if (state.activeProjectId) await store.refreshThreads();
       } catch (error) {
         fail(error);
@@ -445,18 +498,28 @@ export const store = {
         const activeMissing =
           activeThreadId !== null &&
           !threads.some((thread) => thread.id === activeThreadId);
+        const normalized = threads.map((thread) => {
+          const previous = state.threads.find((entry) => entry.id === thread.id);
+          const next: AgentThreadSummary = {
+            ...thread,
+            sortOrder: thread.sortOrder ?? 0,
+            pendingApprovals:
+              thread.pendingApprovals ?? previous?.pendingApprovals ?? [],
+            pendingQuestions:
+              thread.pendingQuestions ?? previous?.pendingQuestions ?? [],
+            subagents: thread.subagents ?? [],
+          };
+          if (!previous) return next;
+          const merged = new Map(
+            previous.subagents.map((subagent) => [subagent.id, subagent]),
+          );
+          for (const subagent of next.subagents) {
+            merged.set(subagent.id, subagent);
+          }
+          return { ...next, subagents: [...merged.values()] };
+        });
         setState({
-          threads: threads.map((thread) => {
-            const previous = state.threads.find((entry) => entry.id === thread.id);
-            if (!previous) return thread;
-            const merged = new Map(
-              previous.subagents.map((subagent) => [subagent.id, subagent]),
-            );
-            for (const subagent of thread.subagents) {
-              merged.set(subagent.id, subagent);
-            }
-            return { ...thread, subagents: [...merged.values()] };
-          }),
+          threads: normalized,
           activeThreadId:
             activeThreadId && !activeMissing ? activeThreadId : (latest?.id ?? null),
         });
@@ -474,6 +537,115 @@ export const store = {
       }
     })();
     return refreshThreadsRequest;
+  },
+  async refreshFolders(projectId?: string) {
+    const projectIds = projectId
+      ? [projectId]
+      : state.projects.map((project) => project.id);
+    if (!projectIds.length) {
+      if (!projectId) setState({ folders: [] });
+      return;
+    }
+    const results = await Promise.allSettled(
+      projectIds.map((id) => agentsApi.listFolders(id)),
+    );
+    const replacements = new Map<string, AgentFolder[]>();
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        replacements.set(projectIds[index], result.value);
+      }
+    });
+    if (!replacements.size) return;
+    setState({
+      folders: [
+        ...state.folders.filter((folder) => !replacements.has(folder.projectId)),
+        ...[...replacements.values()].flat(),
+      ],
+    });
+  },
+  async createFolder(projectId: string, name = "New folder") {
+    try {
+      const folder = await agentsApi.createFolder(projectId, name);
+      setState({ folders: upsertById(state.folders, folder), error: "" });
+      return folder;
+    } catch (error) {
+      fail(error);
+      return null;
+    }
+  },
+  async renameFolder(folderId: string, name: string) {
+    try {
+      const folder = await agentsApi.renameFolder(folderId, name);
+      setState({ folders: upsertById(state.folders, folder), error: "" });
+    } catch (error) {
+      fail(error);
+    }
+  },
+  async deleteFolder(folderId: string) {
+    try {
+      await agentsApi.deleteFolder(folderId);
+      setState({
+        folders: state.folders.filter((folder) => folder.id !== folderId),
+        threads: state.threads.map((thread) =>
+          thread.folderId === folderId
+            ? { ...thread, folderId: undefined }
+            : thread,
+        ),
+        detail:
+          state.detail?.thread.folderId === folderId
+            ? {
+                ...state.detail,
+                thread: { ...state.detail.thread, folderId: undefined },
+              }
+            : state.detail,
+        error: "",
+      });
+    } catch (error) {
+      fail(error);
+    }
+  },
+  async applySidebarOrder(projectId: string, entries: AgentSidebarEntry[]) {
+    const previousThreads = state.threads;
+    const previousFolders = state.folders;
+    const threadOrders = new Map<
+      string,
+      { folderId?: string; sortOrder: number }
+    >();
+    const folderOrders = new Map<string, number>();
+    let root = 0;
+    const folderCounters = new Map<string, number>();
+    for (const entry of entries) {
+      if (entry.kind === "folder") {
+        folderOrders.set(entry.id, root * 1024);
+        root += 1;
+      } else if (entry.folderId) {
+        const count = folderCounters.get(entry.folderId) ?? 0;
+        threadOrders.set(entry.id, {
+          folderId: entry.folderId,
+          sortOrder: count * 1024,
+        });
+        folderCounters.set(entry.folderId, count + 1);
+      } else {
+        threadOrders.set(entry.id, { folderId: undefined, sortOrder: root * 1024 });
+        root += 1;
+      }
+    }
+    setState({
+      threads: state.threads.map((thread) => {
+        const order = threadOrders.get(thread.id);
+        return order ? { ...thread, ...order } : thread;
+      }),
+      folders: state.folders.map((folder) => {
+        const order = folderOrders.get(folder.id);
+        return order === undefined ? folder : { ...folder, sortOrder: order };
+      }),
+    });
+    try {
+      await agentsApi.applySidebarOrder(projectId, entries);
+    } catch (error) {
+      setState({ threads: previousThreads, folders: previousFolders });
+      fail(error);
+    }
   },
   async selectProject(projectId: string) {
     if (state.activeProjectId === projectId) return;
@@ -505,6 +677,9 @@ export const store = {
     try {
       await agentsApi.removeProject(projectId);
       await store.refreshProjects();
+      setState({
+        folders: state.folders.filter((folder) => folder.projectId !== projectId),
+      });
       if (state.activeProjectId === projectId) {
         setState({
           activeProjectId: null,
@@ -545,7 +720,18 @@ export const store = {
         state.providers[0]);
     if (!projectId || !provider) return null;
     try {
-      const thread = await agentsApi.createThread(projectId, provider.id, model);
+      const remembered = lastFolderFor(projectId);
+      const folder = remembered
+        ? state.folders.find(
+            (entry) => entry.id === remembered && entry.projectId === projectId,
+          )
+        : undefined;
+      const thread = await agentsApi.createThread(
+        projectId,
+        provider.id,
+        model,
+        folder?.id,
+      );
       upsertThread(thread);
       setState({ activeProjectId: projectId, activeThreadId: thread.id });
       await store.openThread(thread.id);
@@ -591,13 +777,22 @@ export const store = {
       // A newer open, delete, or switch won the race; drop this response.
       if (state.activeThreadId !== threadId) return;
       setState({
+        activeProjectId: detail.thread.projectId,
         detail,
         error: "",
         threads: state.threads.map((thread) =>
           thread.id === threadId
             ? {
                 ...thread,
+                folderId: detail.thread.folderId ?? thread.folderId,
+                sortOrder: detail.thread.sortOrder ?? thread.sortOrder,
                 hasMessages: detail.items.some((item) => item.kind === "user"),
+                pendingApprovals: detail.approvals.filter(
+                  (approval) => !approval.decision,
+                ),
+                pendingQuestions: detail.questions.filter(
+                  (question) => question.status === "pending",
+                ),
               }
             : thread,
         ),

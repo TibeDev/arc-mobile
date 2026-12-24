@@ -7,6 +7,21 @@ export type AgentProject = {
   updatedAt: string;
 };
 
+export type AgentFolder = {
+  id: string;
+  projectId: string;
+  name: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AgentSidebarEntry = {
+  kind: "folder" | "thread";
+  id: string;
+  folderId?: string;
+};
+
 export type AgentProviderInstance = {
   id: string;
   driver: "opencode" | "codex" | "claude";
@@ -46,6 +61,8 @@ export type AgentThread = {
   updatedAt: string;
   lastVisitedAt?: string;
   archivedAt?: string;
+  folderId?: string;
+  sortOrder: number;
   contextUsage?: AgentContextUsage;
 };
 
@@ -61,7 +78,14 @@ export type AgentThreadSummary = Pick<
   | "updatedAt"
   | "archivedAt"
   | "lastVisitedAt"
-> & { hasMessages: boolean; subagents: AgentSubagentSummary[] };
+  | "folderId"
+  | "sortOrder"
+> & {
+  hasMessages: boolean;
+  subagents: AgentSubagentSummary[];
+  pendingApprovals: AgentApproval[];
+  pendingQuestions: AgentQuestion[];
+};
 
 export type AgentSubagent = {
   id: string;

@@ -61,6 +61,9 @@ export default function Dialog({
     const dialog = dialogRef.current;
     return () => {
       if (dialog?.open) dialog.close();
+      const trigger = triggerRef.current;
+      if (trigger?.isConnected) trigger.focus();
+      triggerRef.current = null;
     };
   }, []);
 

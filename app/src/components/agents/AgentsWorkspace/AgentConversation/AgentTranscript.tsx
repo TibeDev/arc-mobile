@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Copy, Info, Wrench } from "lucide-react";
-import { Button } from "../../../../ui";
+import { Button, useTransientState } from "../../../../ui";
 import type {
   AgentItem,
   AgentQuestion,
@@ -157,12 +157,7 @@ function ActivityGroup({ items }: { items: AgentItem[] }) {
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
+  const { active: copied, show } = useTransientState();
   return (
     <Button
       variant="ghost"
@@ -171,7 +166,7 @@ function CopyButton({ text }: { text: string }) {
       aria-label={copied ? "Copied" : "Copy response"}
       onClick={() => {
         void copyText(text)
-          .then(() => setCopied(true))
+          .then(show)
           .catch(() => undefined);
       }}
     >

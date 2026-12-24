@@ -1,6 +1,7 @@
 import { invoke, listen } from "../transport";
 import type {
   AgentApproval,
+  AgentFolder,
   AgentItem,
   AgentModel,
   AgentModelRef,
@@ -10,6 +11,7 @@ import type {
   AgentProviderInstance,
   AgentQuestion,
   AgentRun,
+  AgentSidebarEntry,
   AgentSubagent,
   AgentSubagentDetail,
   AgentThread,
@@ -31,6 +33,16 @@ export const agentsApi = {
     invoke<void>("agent_project_remove", { projectId }),
   setProjectTrust: (projectId: string, trusted: boolean) =>
     invoke<AgentProject>("agent_project_set_trust", { projectId, trusted }),
+  listFolders: (projectId?: string) =>
+    invoke<AgentFolder[]>("agent_folder_list", { projectId: projectId ?? null }),
+  createFolder: (projectId: string, name: string) =>
+    invoke<AgentFolder>("agent_folder_create", { projectId, name }),
+  renameFolder: (folderId: string, name: string) =>
+    invoke<AgentFolder>("agent_folder_rename", { folderId, name }),
+  deleteFolder: (folderId: string) =>
+    invoke<void>("agent_folder_delete", { folderId }),
+  applySidebarOrder: (projectId: string, entries: AgentSidebarEntry[]) =>
+    invoke<void>("agent_sidebar_order", { projectId, entries }),
   listProviders: () => invoke<AgentProviderInstance[]>("agent_provider_list"),
   providerStatus: () => invoke<ProviderStatus>("agent_provider_status"),
   providerStart: (providerInstanceId?: string) =>
@@ -50,11 +62,13 @@ export const agentsApi = {
     projectId: string,
     providerInstanceId: string,
     model?: AgentModelRef,
+    folderId?: string,
   ) =>
     invoke<AgentThread>("agent_thread_create", {
       projectId,
       providerInstanceId,
       model: model ?? null,
+      folderId: folderId ?? null,
     }),
   openThread: (threadId: string) =>
     invoke<AgentThreadDetail>("agent_thread_open", { threadId }),
@@ -128,6 +142,11 @@ export type AgentsEventHandlers = {
   onSubagent?: (subagent: AgentSubagent) => void;
   onProviderStatus?: (status: ProviderStatus) => void;
   onNotice?: (notice: { kind?: string }) => void;
+  onModelsUpdated?: (update: {
+    providerInstanceId: string;
+    models: AgentModel[];
+  }) => void;
+  onSidebarChanged?: (change: { projectId: string }) => void;
 };
 
 export async function subscribeAgents(
@@ -158,6 +177,10 @@ export async function subscribeAgents(
   if (handlers.onProviderStatus)
     await add("agent://provider-status", handlers.onProviderStatus);
   if (handlers.onNotice) await add("agent://notice", handlers.onNotice);
+  if (handlers.onModelsUpdated)
+    await add("agent://models-updated", handlers.onModelsUpdated);
+  if (handlers.onSidebarChanged)
+    await add("agent://sidebar-changed", handlers.onSidebarChanged);
   return () => {
     for (const unlisten of unlisteners) unlisten();
   };

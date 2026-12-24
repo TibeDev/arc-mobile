@@ -1,10 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button, IconButton } from "../../../../ui";
 import { showArcDialog } from "../../../../lib/dialog";
 import type {
@@ -26,6 +21,8 @@ import AgentApprovalCard from "./AgentApprovalCard";
 import AgentComposer from "./AgentComposer/AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
+import ProjectSwitcher from "./AgentProjectSwitcher";
+import { describeGitBranch, useGitBranch } from "../../common/useGitBranch";
 
 function formatWorked(startedAt: string, endedAt: string): string {
   const seconds = Math.max(1, Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000));
@@ -34,99 +31,6 @@ function formatWorked(startedAt: string, endedAt: string): string {
   const rest = seconds % 60;
   const minuteText = `${minutes} minute${minutes === 1 ? "" : "s"}`;
   return rest ? `Worked for ${minuteText} ${rest} second${rest === 1 ? "" : "s"}` : `Worked for ${minuteText}`;
-}
-
-function ProjectSwitcher({
-  projects,
-  projectId,
-  projectName,
-  onSwitchProject,
-}: {
-  projects: AgentProject[];
-  projectId: string;
-  projectName: string;
-  onSwitchProject: (projectId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
-      setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      window.requestAnimationFrame(() =>
-        rootRef.current
-          ?.querySelector<HTMLButtonElement>(".agents-start-project-trigger")
-          ?.focus(),
-      );
-    };
-    window.addEventListener("mousedown", onPointerDown, true);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown, true);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <span className="agents-start-project-switcher" ref={rootRef}>
-      <Button
-        variant="ghost"
-        className="agents-start-project-trigger"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Switch project"
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        {projectName}
-        <ChevronDown size={14} />
-      </Button>
-      {open ? (
-        <div
-          className="agents-start-project-menu ui-menu"
-          role="menu"
-          aria-label="Switch project"
-        >
-          {projects.map((project) => (
-            <Button
-              key={project.id}
-              variant="ghost"
-              size="sm"
-              role="menuitemradio"
-              aria-checked={project.id === projectId}
-              autoFocus={project.id === projectId}
-              className={`ui-menu-item agents-start-project-option${project.id === projectId ? " selected" : ""}`}
-              onClick={() => {
-                setOpen(false);
-                if (project.id !== projectId) onSwitchProject(project.id);
-              }}
-            >
-              <span className="agents-start-project-option-label">
-                {project.name}
-              </span>
-              <span className="agents-start-project-option-path">
-                {project.path}
-              </span>
-              {project.id === projectId ? <Check size={14} /> : null}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-    </span>
-  );
 }
 
 export default function AgentConversation({
@@ -142,11 +46,14 @@ export default function AgentConversation({
   onDraftChange,
   sidebarOpen = true,
   onToggleSidebar,
+  projectSwitcherOpen,
+  onProjectSwitcherOpenChange,
   providers,
   status,
   modelsByProvider,
   commands,
   skills,
+  allowWorktreeOpen = true,
   editorWorkspace,
   dirtyPaths,
   confirmDirtyFiles,
@@ -165,6 +72,8 @@ export default function AgentConversation({
   onDraftChange?: (text: string) => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
+  projectSwitcherOpen: boolean;
+  onProjectSwitcherOpenChange: (open: boolean) => void;
   openInEditor: OpenInEditor;
   onOpenInEditorChange: (editor: OpenInEditor) => void;
   onOpenInEditor: (editor: OpenInEditor, path: string) => void;
@@ -235,6 +144,14 @@ export default function AgentConversation({
           entry.modelID === thread.model?.modelID,
       )
     : undefined;
+  const openPath = allowWorktreeOpen ? thread.worktreePath ?? project.path : project.path;
+  const topbarBranchEntry = useGitBranch(openPath);
+  const topbarBranch = describeGitBranch(
+    topbarBranchEntry,
+    allowWorktreeOpen ? thread.worktreePath : undefined,
+  );
+  const topbarModelName =
+    conversationModelEntry?.name ?? thread.model?.modelID ?? "No model";
   const child =
     subagentDetail && subagentDetail.subagent.threadId === thread.id
       ? subagentDetail
@@ -413,7 +330,20 @@ export default function AgentConversation({
           ) : null}
           <div className="agents-chat-topbar-heading">
             <span className="agents-chat-topbar-title">{chatTitle}</span>
-            <span className="agents-chat-topbar-project">{projectName}</span>
+            <span className="agents-chat-topbar-meta">
+              <span className="agents-chat-topbar-project" title={projectPath}>
+                {projectPath}
+              </span>
+              <span className="agents-chat-topbar-model">{topbarModelName}</span>
+              {topbarBranch ? (
+                <span
+                  className={`agents-chat-topbar-branch${topbarBranch.worktree ? " is-worktree" : ""}`}
+                  title={topbarBranch.title}
+                >
+                  {topbarBranch.label}
+                </span>
+              ) : null}
+            </span>
           </div>
         </div>
       ) : null}
@@ -450,6 +380,8 @@ export default function AgentConversation({
                 projects={projects}
                 projectId={project.id}
                 projectName={projectName}
+                open={projectSwitcherOpen}
+                onOpenChange={onProjectSwitcherOpenChange}
                 onSwitchProject={onSwitchProject}
               />
             </h1>
