@@ -5,7 +5,7 @@ import {
   LoaderCircle,
   Minus,
 } from "lucide-react";
-import type { AgentSubagent, AgentUiStatus } from "../../lib/agents/types";
+import type { AgentSubagent, AgentUiStatus } from "../../../lib/agents/types";
 
 type AgentStatus = AgentUiStatus | AgentSubagent["status"];
 

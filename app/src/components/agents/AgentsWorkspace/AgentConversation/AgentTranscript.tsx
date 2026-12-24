@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Copy, Info, Wrench } from "lucide-react";
-import { Button } from "../../ui";
+import { Button } from "../../../../ui";
 import type {
   AgentItem,
   AgentQuestion,
   AgentUiStatus,
-} from "../../lib/agents/types";
+} from "../../../../lib/agents/types";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentQuestionCard from "./AgentQuestionCard";
-import AgentStatusDot from "./AgentStatusDot";
-import { copyText } from "../../lib/agents/sanitize";
+import AgentStatusDot from "../../common/AgentStatusDot";
+import { copyText } from "../../../../lib/agents/sanitize";
 
 function formatValue(value: unknown): string {
   if (value === undefined) return "";

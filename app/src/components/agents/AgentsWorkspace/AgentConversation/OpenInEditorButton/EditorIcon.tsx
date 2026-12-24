@@ -1,4 +1,4 @@
-import type { OpenInEditor } from "../../lib/agents/types";
+import type { OpenInEditor } from "../../../../../lib/agents/types";
 
 const COLORS: Record<OpenInEditor, string> = {
   arc: "#FCBFBD",

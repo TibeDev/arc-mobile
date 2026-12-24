@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "../../lib/transport";
-import { errorMessage } from "../../lib/errors";
+import { invoke } from "../../../../../lib/transport";
+import { errorMessage } from "../../../../../lib/errors";
 import { Check, GitBranch } from "lucide-react";
-import { Button } from "../../ui";
-import usePopoverMaxHeight from "./usePopoverMaxHeight";
+import { Button } from "../../../../../ui";
+import usePopoverMaxHeight from "../../../common/usePopoverMaxHeight";
 
 type BranchStatus = {
   isRepo: boolean;

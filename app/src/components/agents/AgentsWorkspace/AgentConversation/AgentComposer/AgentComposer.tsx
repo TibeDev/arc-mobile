@@ -6,14 +6,14 @@ import type {
   AgentProviderInstance,
   ProviderCommand,
   ProviderSkill,
-} from "../../lib/agents/types";
-import { IconButton } from "../../ui";
-import { basename } from "../../lib/paths";
-import { spacedDictation, useSpeechToText } from "../../lib/stt";
-import { useSpeechToTextAdapter } from "./speech";
+} from "../../../../../lib/agents/types";
+import { IconButton } from "../../../../../ui";
+import { basename } from "../../../../../lib/paths";
+import { spacedDictation, useSpeechToText } from "../../../../../lib/stt";
+import { useSpeechToTextAdapter } from "../../../speech";
 import AgentBranchPicker from "./AgentBranchPicker";
 import AgentModePicker from "./AgentModePicker";
-import AgentModelPicker from "./AgentModelPicker";
+import AgentModelPicker from "../../../common/AgentModelPicker";
 
 function formatCompactTokens(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}m`;

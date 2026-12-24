@@ -1,8 +1,8 @@
-import { Button } from "../../ui";
+import { Button } from "../../../../ui";
 import { useEffect, useRef } from "react";
 import { ShieldAlert } from "lucide-react";
-import { showArcDialog } from "../../lib/dialog";
-import type { AgentApproval } from "../../lib/agents/types";
+import { showArcDialog } from "../../../../lib/dialog";
+import type { AgentApproval } from "../../../../lib/agents/types";
 
 export default function AgentApprovalCard({
   approval,

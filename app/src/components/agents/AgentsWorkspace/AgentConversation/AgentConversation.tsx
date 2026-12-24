@@ -5,8 +5,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { Button, IconButton } from "../../ui";
-import { showArcDialog } from "../../lib/dialog";
+import { Button, IconButton } from "../../../../ui";
+import { showArcDialog } from "../../../../lib/dialog";
 import type {
   AgentModel,
   AgentModelRef,
@@ -19,11 +19,11 @@ import type {
   ProviderCommand,
   ProviderSkill,
   ProviderStatus,
-} from "../../lib/agents/types";
-import { store } from "../../lib/agents/store";
-import { ensureProjectTrusted } from "../../lib/agents/trust";
+} from "../../../../lib/agents/types";
+import { store } from "../../../../lib/agents/store";
+import { ensureProjectTrusted } from "../../../../lib/agents/trust";
 import AgentApprovalCard from "./AgentApprovalCard";
-import AgentComposer from "./AgentComposer";
+import AgentComposer from "./AgentComposer/AgentComposer";
 import AgentQuestionCard from "./AgentQuestionCard";
 import AgentTranscript from "./AgentTranscript";
 

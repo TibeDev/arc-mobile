@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import type { OpenInEditor } from "../../lib/agents/types";
+import type { OpenInEditor } from "../../../../../lib/agents/types";
 import EditorIcon from "./EditorIcon";
-import { Button, IconButton } from "../../ui";
+import { Button, IconButton } from "../../../../../ui";
 
 const LABELS: Record<OpenInEditor, string> = {
   arc: "Arc",
